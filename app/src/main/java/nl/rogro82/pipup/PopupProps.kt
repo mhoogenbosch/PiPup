@@ -82,7 +82,11 @@ data class PopupProps(
     // included, instead of being laid out inside them; its content is centred. For a frameless
     // full-screen page give `padding: 0`, `borderWidth: 0` and media sized to the screen.
     // Touch keeps working for button-less popups. A grid with `fullscreen` implies this.
-    val fullscreen: Boolean = false
+    val fullscreen: Boolean = false,
+    // 1.1.0-beta.3 (#101): a fixed popup width in px, padding included; the title and message
+    // wrap and the height follows. Media keeps its own size, so give a width at least as wide.
+    // null = the width follows the content (classic). Ignored on a full-screen popup.
+    val width: Int? = null
 ) {
     /// Whole-display window: asked for directly, or implied by a full-screen camera wall.
     val coversScreen: Boolean
@@ -236,3 +240,12 @@ internal fun parsePosterMode(value: String?): PosterMode? = when (value?.lowerca
     "center" -> PosterMode.Center
     else -> null
 }
+
+/// 1.1.0-beta.3 (#101): the px width a popup is laid out at, or null to wrap its content.
+/// 0 or less means "not set"; a full-screen popup keeps the whole display. Clamped to what
+/// a TV can show, so a typo does not build a window wider than any screen.
+internal fun fixedPopupWidth(width: Int?, coversScreen: Boolean): Int? =
+    width?.takeIf { it > 0 && !coversScreen }?.coerceIn(MIN_POPUP_WIDTH, MAX_POPUP_WIDTH)
+
+internal const val MIN_POPUP_WIDTH = 120
+internal const val MAX_POPUP_WIDTH = 3840

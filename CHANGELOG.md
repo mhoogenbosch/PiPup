@@ -9,6 +9,24 @@ full story (English and Dutch) and the APK.
 
 ## [Unreleased]
 
+## [v1.1.0-beta.3] — 2026-11-30 (third test release: popup width, honest answers without a media session)
+A **prerelease**, like beta.1 and beta.2. Goes with ha-pipup 2.1.0b3.
+### Added
+- **`width` on a popup** (#101, asked by @vMoff): a fixed width in pixels, padding included. The title and
+  message wrap and the height follows the content; left out, nothing changes. Also on uploaded snapshots
+  (multipart). A full-screen popup ignores it.
+### Fixed
+- **Play, pause and seek no longer go to another app's stopped session** (#95, @Ltek). Without `package=`
+  PiPup took the first session Android listed when nothing played. On a SHIELD, where Plex publishes no
+  session, that was another app's stopped session: play, pause and seek answered 200 and Plex played on.
+  Now a command without `package=` goes to a session that plays, or to a paused session of the app in
+  front (any paused one without usage access), and to none otherwise.
+### Changed
+- **`POST /key` says whether a session took a media key**: `session: true` with `via: session`, and
+  `session: false` with `via: media_key`, where the 200 only means the key was sent.
+- **`POST /media/seek` without a session to seek answers 409** with `session: false` (was 404 "nothing is
+  playing", or a 200 for the wrong session).
+
 ## [v1.1.0-beta.2] — 2026-11-25 (second test release: video popups over YouTube / live TV, #97)
 A **prerelease**, like beta.1. Everything from beta.1 (#95), plus #100 by @Zlate87 for #97.
 ### Fixed
@@ -1022,6 +1040,7 @@ outside, plus the endpoint to see them.
 - The first fork releases: `/state` endpoint with popup visibility and screen state, a popup counter,
   the dismiss watchdog (`watchdogCleanups`), and the groundwork the later versions build on.
 
+[v1.1.0-beta.3]: https://github.com/mhoogenbosch/PiPup/releases/tag/v1.1.0-beta.3
 [v1.1.0-beta.2]: https://github.com/mhoogenbosch/PiPup/releases/tag/v1.1.0-beta.2
 [v1.1.0-beta.1]: https://github.com/mhoogenbosch/PiPup/releases/tag/v1.1.0-beta.1
 [v1.0.0]: https://github.com/mhoogenbosch/PiPup/releases/tag/v1.0.0

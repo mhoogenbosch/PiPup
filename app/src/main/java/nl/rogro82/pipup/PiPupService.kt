@@ -1065,8 +1065,9 @@ class PiPupService : Service(), WebServer.Handler {
         }
 
     /// The popup inside its window: wrapped, and centred when the window covers the screen.
+    /// 1.1.0-beta.3 (#101): `width` fixes the popup's width; the window still wraps around it.
     private fun contentParams(popup: PopupProps) = FrameLayout.LayoutParams(
-        ViewGroup.LayoutParams.WRAP_CONTENT,
+        fixedPopupWidth(popup.width, popup.coversScreen) ?: ViewGroup.LayoutParams.WRAP_CONTENT,
         ViewGroup.LayoutParams.WRAP_CONTENT
     ).apply { if (popup.coversScreen) gravity = Gravity.CENTER }
 
@@ -1936,7 +1937,8 @@ class PiPupService : Service(), WebServer.Handler {
                                             sound = params["sound"],
                                             soundVolume = params["soundVolume"]?.toFloatOrNull(),
                                             bringToFront = params["bringToFront"]?.toBoolean() ?: false,
-                                            stack = params["stack"]
+                                            stack = params["stack"],
+                                            width = params["width"]?.toIntOrNull()
                                         )
                                     }
                                     else -> throw Exception("invalid content-type")

@@ -188,13 +188,19 @@ object TvControl {
         if (key == KEY_WAKEUP) return wakeup(context, dreaming)
         if (key == KEY_CLOSE_DIALOGS) return closeDialogs(context)
         MEDIA_KEYS[key]?.let { code ->
-            MediaSessions.transport(context, key!!, pkg?.takeIf { it.isNotBlank() })?.let { return it }
+            val asked = pkg?.takeIf { it.isNotBlank() }
+            val viaSession = MediaSessions.transport(context, key!!, asked)
+            // a package that has no session: say so (404) instead of a media key it may ignore
+            if (viaSession != null && (viaSession.ok || asked != null)) return viaSession
             val am = context.getSystemService(Context.AUDIO_SERVICE) as AudioManager
             return try {
                 val now = SystemClock.uptimeMillis()
                 am.dispatchMediaKeyEvent(KeyEvent(now, now, KeyEvent.ACTION_DOWN, code, 0))
                 am.dispatchMediaKeyEvent(KeyEvent(now, now, KeyEvent.ACTION_UP, code, 0))
-                Result(true, 200, "sent $key", mapOf("via" to "media_key"))
+                // 1.1.0-beta.3 (#95): no session took it, so nothing tells whether an app acted
+                // on it. Still 200 (some apps do), but `session: false` says it is unconfirmed.
+                Result(true, 200, "sent $key as a media key event; no media session to send it to, " +
+                    "so the app may ignore it", mapOf("via" to "media_key", "session" to false))
             } catch (ex: Throwable) {
                 Log.e(LOG_TAG, "media key $key failed: ${ex.message}")
                 Result(false, 500, "media key failed: ${ex.message}")

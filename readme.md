@@ -891,6 +891,11 @@ Form-fields:
 | iconPosition    | String left/right (default=left, since 0.13.0) |
 | iconWidth       | Integer pixels (default=96, since 0.13.0)    |
 | showProgress    | Boolean (default=false, since 0.7.0)         |
+| width           | Integer pixels, fixed popup width (since 1.1.0) |
+
+`width` (1.1.0, #101; JSON and multipart) fixes the popup's width, padding included: the title and message
+wrap onto more lines and the height follows the content. Media keeps its own size, so give a width at least
+as wide as the media. Left out, the popup is as wide as its content; a full-screen popup ignores it.
 
 `position` is an enum ranging from 0 to 8 — the full 3×3 grid:
 
@@ -1034,7 +1039,11 @@ curl -X POST "http://tv:7979/volume?level=30"
   controls an app; `package=` picks the app. Without it they are sent as a media key event, the path of
   the play button on a Bluetooth remote, which an app only acts on when it lists that action in its
   playback state (Plex on a TCL did not). The answer's `via` says which: `session` or `media_key`. An
-  app without a media session ignores both.
+  app without a media session ignores both. Since 1.1.0 the answer also has `session`: `false` means no
+  session took the key, so the 200 only says the key was sent, not that an app acted on it. Without
+  `package=` a key goes only to a session that plays, or to a paused session of the app in front (any
+  paused one when PiPup has no usage access); never to a stopped session of another app, which on a
+  SHIELD took play, pause and seek while Plex, without a session, played on.
 - **Home and back** need the accessibility service (`install.sh --accessibility`); without it they answer
   501 and are left out of `/state.control.keys`.
 - **`wakeup`** (1.1.0) turns the screen on and ends the screensaver, and does nothing when the screen is
@@ -1175,7 +1184,8 @@ curl -X POST "http://tv:7979/media/seek?by=-10000"      # back 10 seconds
   session and stays invisible here, as do apps that keep their session inactive while paused.
 - `/media/seek` takes exactly one of `ms` or `by`, and `package=` to seek in that app's session instead of
   the reported one. It answers **409** when the app does not allow seeking (`canSeek: false`), **404**
-  when nothing plays.
+  when `package=` has no session. Without `package=` it seeks the same session a media key goes to (see
+  [TV control](#tv-control)); with none it answers **409** with `session: false` (since 1.1.0).
 - The same object is in `/state.media`, and a change of app, state, title or artwork, or a seek, is pushed
   at once as event `media` (the position moving on is not: work it out from `positionUpdatedAt` and `speed`).
 - `actions` lists what the app says it accepts: `play`, `pause`, `play_pause`, `stop`, `next`,

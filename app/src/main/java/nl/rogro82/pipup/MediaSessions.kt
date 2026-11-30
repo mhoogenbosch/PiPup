@@ -179,6 +179,25 @@ object MediaSessions {
         emptyList()
     }
 
+    /// The session a command (a media key, a seek) is for: that of [pkg], else the one
+    /// [commandTarget] picks (1.1.0-beta.3, #95). Null result = no access; a [TvControl.Result]
+    /// = why there is none. Unlike [sessionFor] (/media/art) it never falls back to a stopped
+    /// session of another app.
+    private fun commandSessionFor(context: Context, pkg: String?): Pair<MediaController?, TvControl.Result?>? {
+        val list = controllers(context) ?: return null
+        if (pkg != null) {
+            return list.firstOrNull { it.packageName == pkg }?.let { it to null }
+                ?: (null to TvControl.Result(false, 404, "$pkg has no media session",
+                    mapOf("session" to false)))
+        }
+        val front = try { ForegroundApp.current(context)?.pkg } catch (_: Throwable) { null }
+        val states = list.map { c -> c.packageName to (try { c.playbackState?.state } catch (_: Throwable) { null }) }
+        commandTarget(states, front)?.let { return list[it] to null }
+        val why = if (front != null) "no media session plays, and $front (in front) has none paused"
+            else "no media session plays or is paused"
+        return null to TvControl.Result(false, 409, why, mapOf("session" to false, "foreground" to front))
+    }
+
     /// The session a request is about: that of [pkg], else the one /media reports.
     /// Null result = no access; a [TvControl.Result] = the reason there is no session.
     private fun sessionFor(context: Context, pkg: String?): Pair<MediaController?, TvControl.Result?>? {
@@ -201,7 +220,7 @@ object MediaSessions {
     /// Null when no session takes it (no access, or nothing active): the caller then sends
     /// the media key as before. A 404 when [pkg] was asked for and has no session.
     fun transport(context: Context, key: String, pkg: String?): TvControl.Result? {
-        val (controller, missing) = sessionFor(context, pkg) ?: return null
+        val (controller, missing) = commandSessionFor(context, pkg) ?: return null
         if (controller == null) return if (pkg != null) missing else null
         return try {
             val playing = isPlaying(controller.playbackState?.state)
@@ -217,7 +236,7 @@ object MediaSessions {
                 "fastForward" -> controls.fastForward()
             }
             Log.i(LOG_TAG, "$key -> ${controller.packageName}.$action")
-            TvControl.Result(true, 200, "sent $key", mapOf("via" to "session",
+            TvControl.Result(true, 200, "sent $key", mapOf("via" to "session", "session" to true,
                 "package" to controller.packageName, "action" to action))
         } catch (ex: Throwable) {
             // the session went away between finding and using it: the media key still may land
@@ -318,12 +337,9 @@ object MediaSessions {
         val absolute = ms?.let { it.toLongOrNull() ?: return TvControl.Result(false, 400, "ms must be a whole number") }
         val relative = by?.let { it.removePrefix("+").toLongOrNull() ?: return TvControl.Result(false, 400, "by must be a whole number") }
         if (absolute != null && absolute < 0) return TvControl.Result(false, 400, "ms must be 0 or more")
-        val list = controllers(context) ?: return TvControl.Result(false, 501, unavailableMessage(context))
-        val controller = if (pkg != null) {
-            list.firstOrNull { it.packageName == pkg } ?: return TvControl.Result(false, 404, "$pkg has no media session")
-        } else {
-            pick(list) ?: return TvControl.Result(false, 404, "nothing is playing")
-        }
+        val (found, missing) = commandSessionFor(context, pkg)
+            ?: return TvControl.Result(false, 501, unavailableMessage(context))
+        val controller = found ?: return missing!!
         val now = try { describe(controller) } catch (ex: Throwable) {
             return TvControl.Result(false, 404, "the media session ended: ${ex.message}")
         }
@@ -590,4 +606,20 @@ internal fun seekTarget(current: Long?, absolute: Long?, relative: Long?, durati
     val target = absolute ?: (current ?: return null) + (relative ?: 0L)
     val clamped = target.coerceAtLeast(0L)
     return if (durationMs != null && durationMs > 0) clamped.coerceAtMost(durationMs) else clamped
+}
+
+/// 1.1.0-beta.3 (#95): which session a command without `package` is for, as an index into
+/// [states] (package, PlaybackState state), or null for none. A session that plays or buffers
+/// wins, so a key while Spotify plays in the background is for Spotify. Otherwise only a
+/// paused session: of the app in front [foreground] when that is known, else any paused one.
+/// Never a stopped session: on @Ltek's SHIELD Plex publishes none, and the first session in
+/// the list (another app's, stopped) took play, pause and seek with a 200 while Plex played on.
+internal fun commandTarget(states: List<Pair<String, Int?>>, foreground: String?): Int? {
+    val active = states.indexOfFirst { (_, state) ->
+        isPlaying(state) || state == PlaybackState.STATE_BUFFERING || state == PlaybackState.STATE_CONNECTING
+    }
+    if (active >= 0) return active
+    val paused = states.withIndex().filter { it.value.second == PlaybackState.STATE_PAUSED }
+    return if (foreground != null) paused.firstOrNull { it.value.first == foreground }?.index
+    else paused.firstOrNull()?.index
 }
