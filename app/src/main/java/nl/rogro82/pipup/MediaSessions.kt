@@ -100,8 +100,15 @@ object MediaSessions {
         val controller = list?.let { pick(it) }
         when {
             list == null -> mapOf("access" to false, "reason" to reason(context))
-            controller == null -> mapOf("access" to true, "package" to null)
-            else -> mapOf("access" to true) + describe(controller).toMap()
+            controller == null -> mapOf("access" to true, "package" to null, "reason" to "no_session")
+            else -> {
+                val described = describe(controller)
+                val why = if (isPlaying(controller.playbackState?.state)) null else {
+                    val front = try { ForegroundApp.current(context)?.pkg } catch (_: Throwable) { null }
+                    mediaReason(list.map { it.packageName }, described.state, front)
+                }
+                mapOf("access" to true) + described.toMap() + (if (why != null) mapOf("reason" to why) else emptyMap())
+            }
         }
     } catch (ex: Throwable) {
         Log.w(LOG_TAG, "reading the media session failed: ${ex.message}")
@@ -614,6 +621,22 @@ internal fun seekTarget(current: Long?, absolute: Long?, relative: Long?, durati
 /// paused session: of the app in front [foreground] when that is known, else any paused one.
 /// Never a stopped session: on @Ltek's SHIELD Plex publishes none, and the first session in
 /// the list (another app's, stopped) took play, pause and seek with a 200 while Plex played on.
+/// 1.1.0-beta.4 (#95, asked by @Ltek): why /media reports nothing that plays, as `reason`, so a
+/// caller can tell it apart from no access (`access: false`, which has its own `reason`).
+/// [packages] are the apps with an active session, [state] that of the reported one
+/// ([stateName]), [foreground] the app in front (null without usage access).
+/// - `no_session_in_front`: the app in front has no session at all (Plex on a TCL and a SHIELD);
+///   what /media reports then belongs to another app.
+/// - `stopped`: the reported session is stopped.
+/// Null while the reported session plays or buffers, and for a paused one: that is a state, not
+/// an absence. With no session at all, [snapshot] answers `no_session` itself.
+internal fun mediaReason(packages: List<String>, state: String?, foreground: String?): String? = when {
+    state == "playing" || state == "buffering" -> null
+    foreground != null && foreground !in packages -> "no_session_in_front"
+    state == null || state == "stopped" -> "stopped"
+    else -> null
+}
+
 internal fun commandTarget(states: List<Pair<String, Int?>>, foreground: String?): Int? {
     val active = states.indexOfFirst { (_, state) ->
         isPlaying(state) || state == PlaybackState.STATE_BUFFERING || state == PlaybackState.STATE_CONNECTING

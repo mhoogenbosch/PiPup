@@ -9,8 +9,8 @@ android {
         applicationId "nl.rogro82.pipup"
         minSdkVersion 23
         targetSdkVersion 34
-        versionCode 82
-        versionName "1.1.0-beta.3"
+        versionCode 83
+        versionName "1.1.0-beta.4"
     }
     compileOptions {
         coreLibraryDesugaringEnabled true

@@ -1179,6 +1179,10 @@ curl -X POST "http://tv:7979/media/seek?by=-10000"      # back 10 seconds
   `positionUpdatedAt` (the moment of the answer); `null` fields are ones the app does not report.
 - With nothing playing: `{"access": true, "package": null}`. Of several sessions, the first one that plays
   is reported, in Android's priority order.
+- When nothing plays, `reason` (1.1.0) says why: `no_session` (Android lists no session at all),
+  `no_session_in_front` (the app in front has none, so what is reported belongs to another app; needs
+  [usage access](#the-app-in-front)), or `stopped` (the reported session is stopped). A paused session
+  has no `reason`. Plex on a TCL and on a SHIELD publishes no session at all.
 - **Only active sessions count.** Android lists a session only while the app marks it active. Most players
   do that while they play (tested: Spotify on Fire TV), but not every app: SmartTube plays with an inactive
   session and stays invisible here, as do apps that keep their session inactive while paused.

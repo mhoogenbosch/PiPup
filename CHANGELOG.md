@@ -9,6 +9,20 @@ full story (English and Dutch) and the APK.
 
 ## [Unreleased]
 
+## [v1.1.0-beta.4] — 2026-12-02 (fourth test release: why /media is empty, the app in front after a wake)
+A **prerelease**, like the betas before it. Goes with ha-pipup 2.1.0b4. After @Ltek's test of beta.3 on a
+TCL Google TV (#95).
+### Added
+- **`/media` says why nothing plays**, in `reason` (asked by @Ltek): `no_session` when Android lists no
+  session at all, `no_session_in_front` when the app in front has none (Plex on a TCL and a SHIELD; what
+  `/media` shows then belongs to another app; needs usage access), and `stopped` when the reported session
+  is stopped. A paused session has no `reason`. Without access, `reason` stays `not_granted` or `low_ram`.
+### Fixed
+- **The app in front could stay on the launcher after a wake.** Once, right after the TV woke, `foreground`
+  said the launcher while Plex played full screen. Each look at Android's "moved to the front" events went
+  back only 2 s before the previous look; an event recorded later than that, or a clock corrected after
+  the wake, made PiPup miss it until the next app switch. It now looks back a minute, and never past now.
+
 ## [v1.1.0-beta.3] — 2026-11-30 (third test release: popup width, honest answers without a media session)
 A **prerelease**, like beta.1 and beta.2. Goes with ha-pipup 2.1.0b3.
 ### Added
@@ -1040,6 +1054,7 @@ outside, plus the endpoint to see them.
 - The first fork releases: `/state` endpoint with popup visibility and screen state, a popup counter,
   the dismiss watchdog (`watchdogCleanups`), and the groundwork the later versions build on.
 
+[v1.1.0-beta.4]: https://github.com/mhoogenbosch/PiPup/releases/tag/v1.1.0-beta.4
 [v1.1.0-beta.3]: https://github.com/mhoogenbosch/PiPup/releases/tag/v1.1.0-beta.3
 [v1.1.0-beta.2]: https://github.com/mhoogenbosch/PiPup/releases/tag/v1.1.0-beta.2
 [v1.1.0-beta.1]: https://github.com/mhoogenbosch/PiPup/releases/tag/v1.1.0-beta.1

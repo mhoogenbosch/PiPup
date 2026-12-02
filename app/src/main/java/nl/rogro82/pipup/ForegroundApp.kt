@@ -35,9 +35,14 @@ object ForegroundApp {
     internal data class Front(val pkg: String?, val cls: String?, val time: Long)
 
     /// The first look goes this far back: an app can stay in front for days.
-    private const val FIRST_LOOKBACK_MS = 3L * 24 * 60 * 60 * 1000
-    /// Later looks overlap by this much, so an event stamped just before the last look is not lost.
-    private const val OVERLAP_MS = 2_000L
+    internal const val FIRST_LOOKBACK_MS = 3L * 24 * 60 * 60 * 1000
+    /// Later looks overlap by this much, so an event stamped before the last look but recorded
+    /// after it is not lost. 1.1.0-beta.4 (#95): was 2 s. Right after the TV woke, @Ltek's TCL
+    /// once reported the launcher while Plex played full screen; Android records these events
+    /// on a handler of its own, and the clock may be corrected after a wake, so an event can
+    /// turn up later than 2 s. Looking back further is harmless: [latestFront] skips events
+    /// older than the app it already has.
+    internal const val OVERLAP_MS = 60_000L
     private const val POLL_SECONDS = 5L
 
     @Volatile private var seen: Seen? = null
@@ -63,7 +68,7 @@ object ForegroundApp {
         try {
             val manager = context.getSystemService(Context.USAGE_STATS_SERVICE) as UsageStatsManager
             val now = System.currentTimeMillis()
-            val from = if (queriedUntil == 0L) now - FIRST_LOOKBACK_MS else queriedUntil - OVERLAP_MS
+            val from = lookbackStart(queriedUntil, now)
             val events = manager.queryEvents(from, now)
             val fronts = ArrayList<Front>()
             val event = UsageEvents.Event()
@@ -152,6 +157,13 @@ internal fun latestFront(
         if (current == null || current.pkg != pkg) result = ForegroundApp.Seen(pkg, event.time)
     }
     return result
+}
+
+/// Where the next look at the usage events starts: far back the first time, else a little
+/// before the previous look ([ForegroundApp.OVERLAP_MS]), never after now.
+internal fun lookbackStart(queriedUntil: Long, now: Long): Long = when {
+    queriedUntil == 0L -> now - ForegroundApp.FIRST_LOOKBACK_MS
+    else -> minOf(queriedUntil, now) - ForegroundApp.OVERLAP_MS
 }
 
 /// 2026-11-14T13:20:00Z
