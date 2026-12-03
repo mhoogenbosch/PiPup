@@ -1489,7 +1489,9 @@ class PiPupService : Service(), WebServer.Handler {
     /// (PNG when it has transparency); `X-PiPup-Art-Key` matches `artKey` in /media.
     /// 404 = no artwork, 501 = no media session access.
     private fun artResponse(session: NanoHTTPD.IHTTPSession): NanoHTTPD.Response {
-        val (art, result) = MediaSessions.art(this, param(session, "package"))
+        // 1.1.0-beta.5 (#95): `watchNext=true` asks for the poster of the Watch Next tile
+        val (art, result) = if (param(session, "watchNext")?.toBoolean() == true) MediaSessions.watchNextArt(this)
+            else MediaSessions.art(this, param(session, "package"))
         if (art == null) return controlResponse(result)
         return newFixedLengthResponse(NanoHTTPD.Response.Status.OK, art.mime,
             java.io.ByteArrayInputStream(art.bytes), art.bytes.size.toLong()).apply {

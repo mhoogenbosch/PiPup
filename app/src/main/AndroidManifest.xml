@@ -14,6 +14,9 @@
          (self-update only, and the signature must match — see UpdateManager). -->
     <uses-permission android:name="android.permission.UPDATE_PACKAGES_WITHOUT_USER_ACTION" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <!-- 1.1.0-beta.5 (#95): read the Watch Next row of other apps (title, episode, poster).
+         A runtime permission a TV has no prompt for: granted over adb (the installers' watch-next option). -->
+    <uses-permission android:name="android.permission.READ_TV_LISTINGS" />
     <!-- Screen on (POST /power?state=on): the wake lock is a best-effort second
          attempt next to WakeActivity's setTurnScreenOn. -->
     <uses-permission android:name="android.permission.WAKE_LOCK" />
@@ -30,6 +33,8 @@
          Settings. Measured: a Google TV listed 184 forceQueryable packages (Settings
          among them), so this stayed invisible during development. -->
     <queries>
+        <!-- 1.1.0-beta.5 (#95): the TV provider that holds the Watch Next row -->
+        <provider android:authorities="android.media.tv" />
         <intent>
             <action android:name="android.settings.action.MANAGE_OVERLAY_PERMISSION"/>
         </intent>

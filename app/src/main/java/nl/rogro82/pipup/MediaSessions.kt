@@ -96,6 +96,24 @@ object MediaSessions {
     /// GET /media and /state.media. Never throws: it is part of every /state and push, and a
     /// session that dies while it is read (a DeadObjectException) must not take those down.
     fun snapshot(context: Context): Map<String, Any?> = try {
+        withWatchNext(context, sessionSnapshot(context))
+    } catch (ex: Throwable) {
+        Log.w(LOG_TAG, "reading the media session failed: ${ex.message}")
+        mapOf("access" to true, "package" to null)
+    }
+
+    /// 1.1.0-beta.5 (#95): the app in front's Watch Next tile as `watchNext`, when that app has
+    /// no session that plays, pauses or buffers (Plex on a TCL and a SHIELD). Needs usage access
+    /// (which app is in front) and READ_TV_LISTINGS; without either the object is left out.
+    private fun withWatchNext(context: Context, base: Map<String, Any?>): Map<String, Any?> {
+        if (!WatchNext.granted(context)) return base
+        val front = ForegroundApp.current(context)?.pkg ?: return base
+        if (base["package"] == front && base["state"] in listOf("playing", "paused", "buffering")) return base
+        val tile = WatchNext.forPackage(context, front) ?: return base
+        return base + ("watchNext" to WatchNext.asMap(tile))
+    }
+
+    private fun sessionSnapshot(context: Context): Map<String, Any?> = try {
         val list = controllers(context)
         val controller = list?.let { pick(it) }
         when {
@@ -253,6 +271,27 @@ object MediaSessions {
     }
 
     class Art(val bytes: ByteArray, val mime: String, val key: String)
+
+    /// GET /media/art?watchNext=true (1.1.0-beta.5, #95): the poster of the Watch Next tile of
+    /// the app in front, the one /media reports as `watchNext`, at most [ART_MAX_PX].
+    fun watchNextArt(context: Context): Pair<Art?, TvControl.Result> {
+        if (!WatchNext.granted(context)) return null to TvControl.Result(false, 501,
+            "Watch Next is not granted: adb shell pm grant ${context.packageName} ${WatchNext.PERMISSION} (install.sh --watch-next)")
+        val front = ForegroundApp.current(context)?.pkg
+            ?: return null to TvControl.Result(false, 501, "the app in front is unknown: usage access is needed (install.sh --apps)")
+        val tile = WatchNext.forPackage(context, front)
+            ?: return null to TvControl.Result(false, 404, "$front has nothing in Watch Next")
+        val poster = tile.posterUri ?: return null to TvControl.Result(false, 404, "$front's Watch Next tile has no poster")
+        return try {
+            val bitmap = decode(readUri(context, poster))
+                ?: return null to TvControl.Result(false, 404, "the poster of $front could not be read")
+            val (bytes, mime) = encode(bitmap)
+            Art(bytes, mime, posterKey(front, poster)) to TvControl.Result(true, 200, "ok")
+        } catch (ex: Throwable) {
+            Log.w(LOG_TAG, "Watch Next poster of $front: ${ex.message}")
+            null to TvControl.Result(false, 404, "the poster of $front could not be read: ${ex.message}")
+        }
+    }
 
     /// GET /media/art (0.32.0-beta.4, ha-pipup #61): the artwork of the session /media reports
     /// (or of [pkg]), at most [ART_MAX_PX] on its longest side. Runs on the web-server thread.

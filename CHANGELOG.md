@@ -9,6 +9,17 @@ full story (English and Dutch) and the APK.
 
 ## [Unreleased]
 
+## [v1.1.0-beta.5] — 2026-12-03 (fifth test release: Watch Next for apps without a media session)
+A **prerelease**, like the betas before. Goes with ha-pipup 2.1.0b5. Asked for by @Ltek (#95).
+### Added
+- **Watch Next** (#95): when the app in front has no media session that plays, pauses or buffers (Plex on
+  a TCL and a SHIELD), `/media` has a `watchNext` object with the tile that app put on the launcher's
+  *Continue watching / Up next* row most recently: title, episode title, season, episode, saved position,
+  duration, type and when. `GET /media/art?watchNext=true` returns its poster. Needs usage access and
+  `READ_TV_LISTINGS` over adb (`install.sh --watch-next` / `install.ps1 -WatchNext`);
+  `/state.permissions.tvListings` says whether it is there. Not a live player state: no play/pause, and
+  the position is the one the app saved. Idea from Android TV HA Bridge.
+
 ## [v1.1.0-beta.4] — 2026-12-02 (fourth test release: why /media is empty, the app in front after a wake)
 A **prerelease**, like the betas before it. Goes with ha-pipup 2.1.0b4. After @Ltek's test of beta.3 on a
 TCL Google TV (#95).
@@ -1054,6 +1065,7 @@ outside, plus the endpoint to see them.
 - The first fork releases: `/state` endpoint with popup visibility and screen state, a popup counter,
   the dismiss watchdog (`watchdogCleanups`), and the groundwork the later versions build on.
 
+[v1.1.0-beta.5]: https://github.com/mhoogenbosch/PiPup/releases/tag/v1.1.0-beta.5
 [v1.1.0-beta.4]: https://github.com/mhoogenbosch/PiPup/releases/tag/v1.1.0-beta.4
 [v1.1.0-beta.3]: https://github.com/mhoogenbosch/PiPup/releases/tag/v1.1.0-beta.3
 [v1.1.0-beta.2]: https://github.com/mhoogenbosch/PiPup/releases/tag/v1.1.0-beta.2

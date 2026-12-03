@@ -1238,6 +1238,33 @@ Without it `foreground` is `null` and `/state.permissions.usage` is `false`. PiP
 app came to the front and when: package names, nothing of what is on the screen, and no accessibility
 service is involved.
 
+#### Watch Next
+
+Since 1.1.0 (#95). Some apps publish no media session, so `/media` cannot say what they play: Plex on
+a TCL and on a SHIELD is one. Many of them do put what you watch on the launcher's *Continue watching /
+Up next* row, Android's **Watch Next**. When the app in front has no session that plays, pauses or
+buffers, `/media` (and `/state.media`) then has a `watchNext` object with the tile that app put there
+most recently:
+
+```json
+"watchNext": {
+  "package": "com.plexapp.android", "title": "Slow Horses", "episodeTitle": "Hello Goodbye",
+  "season": "4", "episode": "2", "positionMs": 1325000, "durationMs": 2830000,
+  "type": "continue", "engagedAt": "2026-12-03T19:40:12Z", "artKey": "5a1c0e3f"
+}
+```
+
+`GET /media/art?watchNext=true` returns its poster (JPEG or PNG, at most 600 px), with the key in
+`X-PiPup-Art-Key`. It is what the app last wrote to the row, not a live player state: there is no
+play/pause state, and the position is the one the app saved, `engagedAt` says when. An app updates its
+tile at its own moments (often when playback stops), so it can lag behind.
+
+It needs two grants over adb, both optional: usage access (which app is in front, `--apps`) and
+`READ_TV_LISTINGS`, which lets PiPup read other apps' rows (`install.sh --watch-next`, or
+`adb shell pm grant nl.rogro82.pipup android.permission.READ_TV_LISTINGS`). `/state.permissions.tvListings`
+says whether it is there. Fire OS has no Watch Next row. Only titles, numbers, a poster link and times
+are read. The idea comes from [Android TV HA Bridge](https://github.com/CyborgFingers/android-tv-ha-bridge).
+
 #### A picture of the screen
 
 Since 1.0.0 (#89), on **Android 11 and up**. `GET /screen.jpg` answers one JPEG of the screen: for a
@@ -1465,6 +1492,8 @@ Returns the current state as JSON:
   }
 }
 ```
+
+Since 1.1.0 `permissions.tvListings` says whether [Watch Next](#watch-next) can be read.
 
 Since 1.0.0 `foreground` is [the app in front](#the-app-in-front) (`null` without usage access),
 `permissions.usage` says whether that access is there, and `control` has `screen` and
