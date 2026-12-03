@@ -664,8 +664,19 @@ touches the vendor hardware decoder; `false` forces the hardware decoder; absent
 Amlogic SoCs the MediaCodec decoder and the HDMI input share one video layer, and releasing the decoder when
 the popup closed **froze the HDMI picture** behind it (Xiaomi laser projector, Android 6.0.1). Software
 decoding is fine for a camera sub-stream (640×480 … 720p); a 1080p main stream may be heavy on a low-end
-projector — use the sub-stream there. Decoder fallback is on, so a failing software decoder falls through to
-hardware. `/state.lastPopup.media.softwareDecoder` echoes the requested value (`null` = automatic).
+projector — use the sub-stream there. `/state.lastPopup.media.softwareDecoder` echoes the requested value
+(`null` = automatic).
+
+Since 1.1.0 (#97, @Zlate87):
+- **`true` uses only the software decoders** (`OMX.google.*`, `c2.android.*`), found by name as well: an
+  Android 10 Sony reported `OMX.google.h264.decoder` as not software-only, so `true` still picked the
+  vendor decoder there. Only when a TV has no software decoder for the format does it use the vendor one.
+- **Automatic switches to software by itself** when the hardware decoder fails, or produces no first frame
+  (10.5 s while buffering, which allows a full keyframe interval, then 3 s once the player is ready). That
+  happens when another app holds the hardware decoder: YouTube on a MediaTek Sony, live TV on a MediaTek
+  TCL. The software attempt starts with a 500 ms buffer unless `bufferMs` is set. `false` never switches.
+- An audio error with `muted: false` retries the popup muted, and an unrecoverable video error is in
+  `/state.lastPopup.mediaError`.
 
 ```json
 { "video": { "uri": "rtsp://cam/sub", "width": 640, "softwareDecoder": true }}
@@ -880,6 +891,11 @@ Form-fields:
 | iconPosition    | String left/right (default=left, since 0.13.0) |
 | iconWidth       | Integer pixels (default=96, since 0.13.0)    |
 | showProgress    | Boolean (default=false, since 0.7.0)         |
+| width           | Integer pixels, fixed popup width (since 1.1.0) |
+
+`width` (1.1.0, #101; JSON and multipart) fixes the popup's width, padding included: the title and message
+wrap onto more lines and the height follows the content. Media keeps its own size, so give a width at least
+as wide as the media. Left out, the popup is as wide as its content; a full-screen popup ignores it.
 
 `position` is an enum ranging from 0 to 8 — the full 3×3 grid:
 
@@ -999,7 +1015,7 @@ this device cannot do it, 400 for a malformed request.
 |---|---|---|
 | `/apps` | GET | — answers `{"apps": [{"package", "label", "tv"}]}`, sorted by label (`tv` = has a TV launcher entry) |
 | `/launch` | POST | `package=<name>` and/or `uri=<deep link>`; `wake=false` to leave a sleeping screen off |
-| `/key` | POST | `key=play_pause\|play\|pause\|stop\|next\|previous\|rewind\|fast_forward\|home\|back`; optionally `package=` for a media key (1.0.0) |
+| `/key` | POST | `key=play_pause\|play\|pause\|stop\|next\|previous\|rewind\|fast_forward\|home\|back`; optionally `package=` for a media key (1.0.0). Since 1.1.0 also `wakeup`, `up\|down\|left\|right\|ok` (Android 13+) and `close_dialogs` (up to Android 11) |
 | `/volume` | GET / POST | one of `level=0-100`, `step=up\|down`, `mute=on\|off\|toggle`; `ui=false` hides the volume bar |
 | `/click` | POST | `package=<name>`, `id=<resource id>`, `wait=<0-30 s>`, `method=click\|tap\|ok` — see [Pressing a button in an app](#pressing-a-button-in-an-app) (1.0.0) |
 | `/media` | GET | what is playing, in any app — see [Media sessions](#media-sessions) (1.0.0) |
@@ -1023,9 +1039,25 @@ curl -X POST "http://tv:7979/volume?level=30"
   controls an app; `package=` picks the app. Without it they are sent as a media key event, the path of
   the play button on a Bluetooth remote, which an app only acts on when it lists that action in its
   playback state (Plex on a TCL did not). The answer's `via` says which: `session` or `media_key`. An
-  app without a media session ignores both.
+  app without a media session ignores both. Since 1.1.0 the answer also has `session`: `false` means no
+  session took the key, so the 200 only says the key was sent, not that an app acted on it. Without
+  `package=` a key goes only to a session that plays, or to a paused session of the app in front (any
+  paused one when PiPup has no usage access); never to a stopped session of another app, which on a
+  SHIELD took play, pause and seek while Plex, without a session, played on.
 - **Home and back** need the accessibility service (`install.sh --accessibility`); without it they answer
   501 and are left out of `/state.control.keys`.
+- **`wakeup`** (1.1.0) turns the screen on and ends the screensaver, and does nothing when the screen is
+  already on without one: waking starts an activity, which can pause the app on screen. The answer has
+  `woke`, `screenOn` and `dreaming`; when the screen stays off (a TCL in deep sleep), wake it over adb
+  (`KEYCODE_WAKEUP`). ha-pipup does that for you.
+- **The D-pad and OK** (`up`, `down`, `left`, `right`, `ok`, 1.1.0) are accessibility global actions, which
+  Android offers from Android 13. They need one of PiPup's accessibility services (`--accessibility` or
+  `--click`). Below Android 13 an app cannot press them: they answer 501, and only adb can
+  (`input keyevent KEYCODE_DPAD_UP`, …).
+- **`close_dialogs`** (1.1.0) sends `ACTION_CLOSE_SYSTEM_DIALOGS`, which closes system dialogs such as the
+  notification panel. Up to Android 11 any app may; from Android 12 only the system may, so it answers 501
+  there and adb has to do it (`am broadcast -a android.intent.action.CLOSE_SYSTEM_DIALOGS`).
+- `/state.control.keys` lists the names this device can send right now.
 - **Volume** is the media stream (`STREAM_MUSIC`). On a box whose volume belongs to the TV set or an
   amplifier over HDMI-CEC, `/state.volume.fixed` is `true`: `level=` then answers 501, while `step` and
   `mute` are passed on and the platform forwards them over CEC where it can. A volume change, also one
@@ -1134,7 +1166,12 @@ curl -X POST "http://tv:7979/media/seek?by=-10000"      # back 10 seconds
   "album": null,
   "canSeek": true,
   "actions": ["play", "pause", "stop", "seek"],
-  "artKey": "5f2c81d0"
+  "artKey": "5f2c81d0",
+  "subtitle": null,
+  "description": null,
+  "albumArtist": null,
+  "discNumber": null,
+  "trackNumber": null
 }
 ```
 
@@ -1142,12 +1179,17 @@ curl -X POST "http://tv:7979/media/seek?by=-10000"      # back 10 seconds
   `positionUpdatedAt` (the moment of the answer); `null` fields are ones the app does not report.
 - With nothing playing: `{"access": true, "package": null}`. Of several sessions, the first one that plays
   is reported, in Android's priority order.
+- When nothing plays, `reason` (1.1.0) says why: `no_session` (Android lists no session at all),
+  `no_session_in_front` (the app in front has none, so what is reported belongs to another app; needs
+  [usage access](#the-app-in-front)), or `stopped` (the reported session is stopped). A paused session
+  has no `reason`. Plex on a TCL and on a SHIELD publishes no session at all.
 - **Only active sessions count.** Android lists a session only while the app marks it active. Most players
   do that while they play (tested: Spotify on Fire TV), but not every app: SmartTube plays with an inactive
   session and stays invisible here, as do apps that keep their session inactive while paused.
 - `/media/seek` takes exactly one of `ms` or `by`, and `package=` to seek in that app's session instead of
   the reported one. It answers **409** when the app does not allow seeking (`canSeek: false`), **404**
-  when nothing plays.
+  when `package=` has no session. Without `package=` it seeks the same session a media key goes to (see
+  [TV control](#tv-control)); with none it answers **409** with `session: false` (since 1.1.0).
 - The same object is in `/state.media`, and a change of app, state, title or artwork, or a seek, is pushed
   at once as event `media` (the position moving on is not: work it out from `positionUpdatedAt` and `speed`).
 - `actions` lists what the app says it accepts: `play`, `pause`, `play_pause`, `stop`, `next`,
@@ -1157,6 +1199,9 @@ curl -X POST "http://tv:7979/media/seek?by=-10000"      # back 10 seconds
   returns that artwork as JPEG (PNG when it has transparency), at most 600 px on its longest side, with
   the same key in the `X-PiPup-Art-Key` header; **404** without artwork. PiPup fetches artwork that the app
   only gives as a link itself, and never hands out the link (a media server's link can carry its token).
+- `subtitle`, `description`, `albumArtist`, `discNumber` and `trackNumber` (1.1.0) are passed on as the app
+  gives them (`null` when it gives none). Android has no fields for a series, season or episode; apps that
+  publish them use these, each in its own way.
 
 Android hands media sessions to an app with an enabled notification listener. PiPup's listener only
 exists for that grant and reads no notifications. Give it once over adb (`install.sh --media`):
@@ -1192,6 +1237,33 @@ adb shell appops set nl.rogro82.pipup GET_USAGE_STATS allow
 Without it `foreground` is `null` and `/state.permissions.usage` is `false`. PiPup reads only which
 app came to the front and when: package names, nothing of what is on the screen, and no accessibility
 service is involved.
+
+#### Watch Next
+
+Since 1.1.0 (#95). Some apps publish no media session, so `/media` cannot say what they play: Plex on
+a TCL and on a SHIELD is one. Many of them do put what you watch on the launcher's *Continue watching /
+Up next* row, Android's **Watch Next**. When the app in front has no session that plays, pauses or
+buffers, `/media` (and `/state.media`) then has a `watchNext` object with the tile that app put there
+most recently:
+
+```json
+"watchNext": {
+  "package": "com.plexapp.android", "title": "Slow Horses", "episodeTitle": "Hello Goodbye",
+  "season": "4", "episode": "2", "positionMs": 1325000, "durationMs": 2830000,
+  "type": "continue", "engagedAt": "2026-12-03T19:40:12Z", "artKey": "5a1c0e3f"
+}
+```
+
+`GET /media/art?watchNext=true` returns its poster (JPEG or PNG, at most 600 px), with the key in
+`X-PiPup-Art-Key`. It is what the app last wrote to the row, not a live player state: there is no
+play/pause state, and the position is the one the app saved, `engagedAt` says when. An app updates its
+tile at its own moments (often when playback stops), so it can lag behind.
+
+It needs two grants over adb, both optional: usage access (which app is in front, `--apps`) and
+`READ_TV_LISTINGS`, which lets PiPup read other apps' rows (`install.sh --watch-next`, or
+`adb shell pm grant nl.rogro82.pipup android.permission.READ_TV_LISTINGS`). `/state.permissions.tvListings`
+says whether it is there. Fire OS has no Watch Next row. Only titles, numbers, a poster link and times
+are read. The idea comes from [Android TV HA Bridge](https://github.com/CyborgFingers/android-tv-ha-bridge).
 
 #### A picture of the screen
 
@@ -1420,6 +1492,8 @@ Returns the current state as JSON:
   }
 }
 ```
+
+Since 1.1.0 `permissions.tvListings` says whether [Watch Next](#watch-next) can be read.
 
 Since 1.0.0 `foreground` is [the app in front](#the-app-in-front) (`null` without usage access),
 `permissions.usage` says whether that access is there, and `control` has `screen` and

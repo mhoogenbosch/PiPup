@@ -96,12 +96,37 @@ object MediaSessions {
     /// GET /media and /state.media. Never throws: it is part of every /state and push, and a
     /// session that dies while it is read (a DeadObjectException) must not take those down.
     fun snapshot(context: Context): Map<String, Any?> = try {
+        withWatchNext(context, sessionSnapshot(context))
+    } catch (ex: Throwable) {
+        Log.w(LOG_TAG, "reading the media session failed: ${ex.message}")
+        mapOf("access" to true, "package" to null)
+    }
+
+    /// 1.1.0-beta.5 (#95): the app in front's Watch Next tile as `watchNext`, when that app has
+    /// no session that plays, pauses or buffers (Plex on a TCL and a SHIELD). Needs usage access
+    /// (which app is in front) and READ_TV_LISTINGS; without either the object is left out.
+    private fun withWatchNext(context: Context, base: Map<String, Any?>): Map<String, Any?> {
+        if (!WatchNext.granted(context)) return base
+        val front = ForegroundApp.current(context)?.pkg ?: return base
+        if (base["package"] == front && base["state"] in listOf("playing", "paused", "buffering")) return base
+        val tile = WatchNext.forPackage(context, front) ?: return base
+        return base + ("watchNext" to WatchNext.asMap(tile))
+    }
+
+    private fun sessionSnapshot(context: Context): Map<String, Any?> = try {
         val list = controllers(context)
         val controller = list?.let { pick(it) }
         when {
             list == null -> mapOf("access" to false, "reason" to reason(context))
-            controller == null -> mapOf("access" to true, "package" to null)
-            else -> mapOf("access" to true) + describe(controller).toMap()
+            controller == null -> mapOf("access" to true, "package" to null, "reason" to "no_session")
+            else -> {
+                val described = describe(controller)
+                val why = if (isPlaying(controller.playbackState?.state)) null else {
+                    val front = try { ForegroundApp.current(context)?.pkg } catch (_: Throwable) { null }
+                    mediaReason(list.map { it.packageName }, described.state, front)
+                }
+                mapOf("access" to true) + described.toMap() + (if (why != null) mapOf("reason" to why) else emptyMap())
+            }
         }
     } catch (ex: Throwable) {
         Log.w(LOG_TAG, "reading the media session failed: ${ex.message}")
@@ -130,7 +155,14 @@ object MediaSessions {
             album = meta?.getString(MediaMetadata.METADATA_KEY_ALBUM),
             canSeek = ((state?.actions ?: 0L) and PlaybackState.ACTION_SEEK_TO) != 0L,
             actions = actionNames(state?.actions ?: 0L),
-            artKey = meta?.let { artKey(controller.packageName, it) }
+            artKey = meta?.let { artKey(controller.packageName, it) },
+            // 1.1.0 (#95): as the app gives them, for series / season / episode. Android has no
+            // fields for those; apps use the subtitle, the album artist or disc and track numbers.
+            subtitle = meta?.getString(MediaMetadata.METADATA_KEY_DISPLAY_SUBTITLE)?.takeIf { it.isNotBlank() },
+            description = meta?.getString(MediaMetadata.METADATA_KEY_DISPLAY_DESCRIPTION)?.takeIf { it.isNotBlank() },
+            albumArtist = meta?.getString(MediaMetadata.METADATA_KEY_ALBUM_ARTIST)?.takeIf { it.isNotBlank() },
+            discNumber = meta?.getLong(MediaMetadata.METADATA_KEY_DISC_NUMBER)?.takeIf { it > 0 },
+            trackNumber = meta?.getLong(MediaMetadata.METADATA_KEY_TRACK_NUMBER)?.takeIf { it > 0 }
         )
     }
 
@@ -172,6 +204,25 @@ object MediaSessions {
         emptyList()
     }
 
+    /// The session a command (a media key, a seek) is for: that of [pkg], else the one
+    /// [commandTarget] picks (1.1.0-beta.3, #95). Null result = no access; a [TvControl.Result]
+    /// = why there is none. Unlike [sessionFor] (/media/art) it never falls back to a stopped
+    /// session of another app.
+    private fun commandSessionFor(context: Context, pkg: String?): Pair<MediaController?, TvControl.Result?>? {
+        val list = controllers(context) ?: return null
+        if (pkg != null) {
+            return list.firstOrNull { it.packageName == pkg }?.let { it to null }
+                ?: (null to TvControl.Result(false, 404, "$pkg has no media session",
+                    mapOf("session" to false)))
+        }
+        val front = try { ForegroundApp.current(context)?.pkg } catch (_: Throwable) { null }
+        val states = list.map { c -> c.packageName to (try { c.playbackState?.state } catch (_: Throwable) { null }) }
+        commandTarget(states, front)?.let { return list[it] to null }
+        val why = if (front != null) "no media session plays, and $front (in front) has none paused"
+            else "no media session plays or is paused"
+        return null to TvControl.Result(false, 409, why, mapOf("session" to false, "foreground" to front))
+    }
+
     /// The session a request is about: that of [pkg], else the one /media reports.
     /// Null result = no access; a [TvControl.Result] = the reason there is no session.
     private fun sessionFor(context: Context, pkg: String?): Pair<MediaController?, TvControl.Result?>? {
@@ -194,7 +245,7 @@ object MediaSessions {
     /// Null when no session takes it (no access, or nothing active): the caller then sends
     /// the media key as before. A 404 when [pkg] was asked for and has no session.
     fun transport(context: Context, key: String, pkg: String?): TvControl.Result? {
-        val (controller, missing) = sessionFor(context, pkg) ?: return null
+        val (controller, missing) = commandSessionFor(context, pkg) ?: return null
         if (controller == null) return if (pkg != null) missing else null
         return try {
             val playing = isPlaying(controller.playbackState?.state)
@@ -210,7 +261,7 @@ object MediaSessions {
                 "fastForward" -> controls.fastForward()
             }
             Log.i(LOG_TAG, "$key -> ${controller.packageName}.$action")
-            TvControl.Result(true, 200, "sent $key", mapOf("via" to "session",
+            TvControl.Result(true, 200, "sent $key", mapOf("via" to "session", "session" to true,
                 "package" to controller.packageName, "action" to action))
         } catch (ex: Throwable) {
             // the session went away between finding and using it: the media key still may land
@@ -220,6 +271,27 @@ object MediaSessions {
     }
 
     class Art(val bytes: ByteArray, val mime: String, val key: String)
+
+    /// GET /media/art?watchNext=true (1.1.0-beta.5, #95): the poster of the Watch Next tile of
+    /// the app in front, the one /media reports as `watchNext`, at most [ART_MAX_PX].
+    fun watchNextArt(context: Context): Pair<Art?, TvControl.Result> {
+        if (!WatchNext.granted(context)) return null to TvControl.Result(false, 501,
+            "Watch Next is not granted: adb shell pm grant ${context.packageName} ${WatchNext.PERMISSION} (install.sh --watch-next)")
+        val front = ForegroundApp.current(context)?.pkg
+            ?: return null to TvControl.Result(false, 501, "the app in front is unknown: usage access is needed (install.sh --apps)")
+        val tile = WatchNext.forPackage(context, front)
+            ?: return null to TvControl.Result(false, 404, "$front has nothing in Watch Next")
+        val poster = tile.posterUri ?: return null to TvControl.Result(false, 404, "$front's Watch Next tile has no poster")
+        return try {
+            val bitmap = decode(readUri(context, poster))
+                ?: return null to TvControl.Result(false, 404, "the poster of $front could not be read")
+            val (bytes, mime) = encode(bitmap)
+            Art(bytes, mime, posterKey(front, poster)) to TvControl.Result(true, 200, "ok")
+        } catch (ex: Throwable) {
+            Log.w(LOG_TAG, "Watch Next poster of $front: ${ex.message}")
+            null to TvControl.Result(false, 404, "the poster of $front could not be read: ${ex.message}")
+        }
+    }
 
     /// GET /media/art (0.32.0-beta.4, ha-pipup #61): the artwork of the session /media reports
     /// (or of [pkg]), at most [ART_MAX_PX] on its longest side. Runs on the web-server thread.
@@ -311,12 +383,9 @@ object MediaSessions {
         val absolute = ms?.let { it.toLongOrNull() ?: return TvControl.Result(false, 400, "ms must be a whole number") }
         val relative = by?.let { it.removePrefix("+").toLongOrNull() ?: return TvControl.Result(false, 400, "by must be a whole number") }
         if (absolute != null && absolute < 0) return TvControl.Result(false, 400, "ms must be 0 or more")
-        val list = controllers(context) ?: return TvControl.Result(false, 501, unavailableMessage(context))
-        val controller = if (pkg != null) {
-            list.firstOrNull { it.packageName == pkg } ?: return TvControl.Result(false, 404, "$pkg has no media session")
-        } else {
-            pick(list) ?: return TvControl.Result(false, 404, "nothing is playing")
-        }
+        val (found, missing) = commandSessionFor(context, pkg)
+            ?: return TvControl.Result(false, 501, unavailableMessage(context))
+        val controller = found ?: return missing!!
         val now = try { describe(controller) } catch (ex: Throwable) {
             return TvControl.Result(false, 404, "the media session ended: ${ex.message}")
         }
@@ -438,7 +507,12 @@ object MediaSessions {
         val album: String?,
         val canSeek: Boolean,
         val actions: List<String> = emptyList(),
-        val artKey: String? = null
+        val artKey: String? = null,
+        val subtitle: String? = null,
+        val description: String? = null,
+        val albumArtist: String? = null,
+        val discNumber: Long? = null,
+        val trackNumber: Long? = null
     ) {
         fun toMap(): Map<String, Any?> = linkedMapOf(
             "package" to pkg,
@@ -454,7 +528,13 @@ object MediaSessions {
             // 0.32.0-beta.4: what the app says it accepts (diagnostics; /key uses the
             // transport controls either way), and which artwork /media/art hands out
             "actions" to actions,
-            "artKey" to artKey
+            "artKey" to artKey,
+            // 1.1.0 (#95)
+            "subtitle" to subtitle,
+            "description" to description,
+            "albumArtist" to albumArtist,
+            "discNumber" to discNumber,
+            "trackNumber" to trackNumber
         )
 
         companion object {
@@ -469,7 +549,10 @@ object MediaSessions {
         if (before.pkg != now.pkg || before.state != now.state || before.title != now.title ||
             before.artist != now.artist || before.album != now.album ||
             before.durationMs != now.durationMs || before.canSeek != now.canSeek ||
-            before.actions != now.actions || before.artKey != now.artKey) return true
+            before.actions != now.actions || before.artKey != now.artKey ||
+            before.subtitle != now.subtitle || before.description != now.description ||
+            before.albumArtist != now.albumArtist || before.discNumber != now.discNumber ||
+            before.trackNumber != now.trackNumber) return true
         val was = before.positionMs ?: return now.positionMs != null
         val pos = now.positionMs ?: return true
         val expected = if (before.state == "playing")
@@ -569,4 +652,36 @@ internal fun seekTarget(current: Long?, absolute: Long?, relative: Long?, durati
     val target = absolute ?: (current ?: return null) + (relative ?: 0L)
     val clamped = target.coerceAtLeast(0L)
     return if (durationMs != null && durationMs > 0) clamped.coerceAtMost(durationMs) else clamped
+}
+
+/// 1.1.0-beta.3 (#95): which session a command without `package` is for, as an index into
+/// [states] (package, PlaybackState state), or null for none. A session that plays or buffers
+/// wins, so a key while Spotify plays in the background is for Spotify. Otherwise only a
+/// paused session: of the app in front [foreground] when that is known, else any paused one.
+/// Never a stopped session: on @Ltek's SHIELD Plex publishes none, and the first session in
+/// the list (another app's, stopped) took play, pause and seek with a 200 while Plex played on.
+/// 1.1.0-beta.4 (#95, asked by @Ltek): why /media reports nothing that plays, as `reason`, so a
+/// caller can tell it apart from no access (`access: false`, which has its own `reason`).
+/// [packages] are the apps with an active session, [state] that of the reported one
+/// ([stateName]), [foreground] the app in front (null without usage access).
+/// - `no_session_in_front`: the app in front has no session at all (Plex on a TCL and a SHIELD);
+///   what /media reports then belongs to another app.
+/// - `stopped`: the reported session is stopped.
+/// Null while the reported session plays or buffers, and for a paused one: that is a state, not
+/// an absence. With no session at all, [snapshot] answers `no_session` itself.
+internal fun mediaReason(packages: List<String>, state: String?, foreground: String?): String? = when {
+    state == "playing" || state == "buffering" -> null
+    foreground != null && foreground !in packages -> "no_session_in_front"
+    state == null || state == "stopped" -> "stopped"
+    else -> null
+}
+
+internal fun commandTarget(states: List<Pair<String, Int?>>, foreground: String?): Int? {
+    val active = states.indexOfFirst { (_, state) ->
+        isPlaying(state) || state == PlaybackState.STATE_BUFFERING || state == PlaybackState.STATE_CONNECTING
+    }
+    if (active >= 0) return active
+    val paused = states.withIndex().filter { it.value.second == PlaybackState.STATE_PAUSED }
+    return if (foreground != null) paused.firstOrNull { it.value.first == foreground }?.index
+    else paused.firstOrNull()?.index
 }

@@ -1065,8 +1065,9 @@ class PiPupService : Service(), WebServer.Handler {
         }
 
     /// The popup inside its window: wrapped, and centred when the window covers the screen.
+    /// 1.1.0-beta.3 (#101): `width` fixes the popup's width; the window still wraps around it.
     private fun contentParams(popup: PopupProps) = FrameLayout.LayoutParams(
-        ViewGroup.LayoutParams.WRAP_CONTENT,
+        fixedPopupWidth(popup.width, popup.coversScreen) ?: ViewGroup.LayoutParams.WRAP_CONTENT,
         ViewGroup.LayoutParams.WRAP_CONTENT
     ).apply { if (popup.coversScreen) gravity = Gravity.CENTER }
 
@@ -1488,7 +1489,9 @@ class PiPupService : Service(), WebServer.Handler {
     /// (PNG when it has transparency); `X-PiPup-Art-Key` matches `artKey` in /media.
     /// 404 = no artwork, 501 = no media session access.
     private fun artResponse(session: NanoHTTPD.IHTTPSession): NanoHTTPD.Response {
-        val (art, result) = MediaSessions.art(this, param(session, "package"))
+        // 1.1.0-beta.5 (#95): `watchNext=true` asks for the poster of the Watch Next tile
+        val (art, result) = if (param(session, "watchNext")?.toBoolean() == true) MediaSessions.watchNextArt(this)
+            else MediaSessions.art(this, param(session, "package"))
         if (art == null) return controlResponse(result)
         return newFixedLengthResponse(NanoHTTPD.Response.Status.OK, art.mime,
             java.io.ByteArrayInputStream(art.bytes), art.bytes.size.toLong()).apply {
@@ -1765,7 +1768,7 @@ class PiPupService : Service(), WebServer.Handler {
                         "/power" -> powerResponse(session)
                         "/apps" -> appsResponse()
                         "/launch" -> launchResponse(session)
-                        "/key" -> controlResponse(TvControl.key(this, param(session, "key"), param(session, "package")))
+                        "/key" -> controlResponse(TvControl.key(this, param(session, "key"), param(session, "package")) { mDreaming })
                         "/click" -> clickResponse(session)
                         "/media" -> mediaResponse()
                         "/media/seek" -> controlResponse(MediaSessions.seek(this,
@@ -1936,7 +1939,8 @@ class PiPupService : Service(), WebServer.Handler {
                                             sound = params["sound"],
                                             soundVolume = params["soundVolume"]?.toFloatOrNull(),
                                             bringToFront = params["bringToFront"]?.toBoolean() ?: false,
-                                            stack = params["stack"]
+                                            stack = params["stack"],
+                                            width = params["width"]?.toIntOrNull()
                                         )
                                     }
                                     else -> throw Exception("invalid content-type")

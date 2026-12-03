@@ -116,6 +116,8 @@ object Permissions {
         "accessibility" to PiPupAccessibilityService.enabledInSettings(context),
         // 0.33.0 (#88): usage access, for `foreground` in /state; adb only, optional
         "usage" to ForegroundApp.granted(context),
+        // 1.1.0-beta.5 (#95): READ_TV_LISTINGS, for the Watch Next tile; adb only, optional
+        "tvListings" to WatchNext.granted(context),
         "complete" to complete(context),
         // which of these the app can hand to the user on screen (see fixIntent)
         "fixable" to mapOf(
