@@ -8,6 +8,14 @@ Every version below has a [GitHub release](https://github.com/mhoogenbosch/PiPup
 full story (English and Dutch) and the APK.
 
 ## [Unreleased]
+### Added
+- **A clock that ticks on the TV**: `{clock}` in `title` or `message`, with `clock: {seconds, running,
+  maxAhead}`, shows a running time (`m:ss`, `h:mm:ss` from an hour) that the app advances every second
+  between updates. Asked for by Martijn for a treadmill banner updated every 5 s. Reliable by design: the
+  sender says whether it runs (`running: false` stops it at once), the app never counts more than `maxAhead`
+  seconds (default 6) past the last reported time, so it stops by itself when the updates stop, and a
+  slightly late update never makes the shown time step back or skip a second. A clock-only update changes
+  the popup on screen without a redraw.
 ### Fixed
 - **A popup updated in place no longer blinks or chimes.** When a popup with the same id was already on
   screen and came back with new content (a progress banner sent every few seconds), PiPup played the

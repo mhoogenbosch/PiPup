@@ -82,6 +82,9 @@ connection open.
   and dismiss), **BACK** dismisses without an action.
 - **Countdown bar** (since 0.3.0) — `showProgress: true` runs a bar down over a finite duration. Since 1.0.0
   it runs on the clock, so the TV's animation speed (developer options) no longer shortens it.
+- **A clock that ticks on the TV** (since 1.1.0) — `{clock}` in `title` or `message` with
+  `clock: {seconds, running}` shows a running time that the app advances every second between your
+  updates, and stops by itself when the updates stop.
 - **Urgency presets** (since 0.3.0) — `urgency: info|warning|critical` adds a blue/orange/red border.
 - **Custom border styling** (since 0.7.0) — `borderColor`, `borderWidth` and `cornerRadius` style the
   popup frame yourself; each field overrides its part of the `urgency` preset, so the preset stays a
@@ -714,6 +717,28 @@ path, which on some Fire TVs briefly renegotiates HDMI audio.
 
 `opacity` (since 0.24.0, 0..1, default 1): draws the whole popup, media included, at that alpha, so the
 picture behind it stays visible. Works with every media type and with `animation`.
+
+`clock` (since 1.1.0): a running time for a popup you update every few seconds, such as a workout banner.
+Put `{clock}` in `title` and/or `message`; the app replaces it with `m:ss` (`h:mm:ss` from an hour) and
+advances it every second between your updates, so you do not have to send one per second.
+
+```json
+{ "id": "treadmill", "duration": 20, "title": "🏃 {clock} · 7,0 km/h",
+  "clock": { "seconds": 3654, "running": true } }
+```
+
+- `seconds`: the time now, in whole seconds. Every update sets it again; a report that is at most one second
+  off the time shown keeps the clock's own rhythm, so the shown time never steps back or skips a second
+  because an update arrived a little late. A report further off starts the clock again at `seconds`.
+- `running`: `true` counts on, `false` stops the clock at once at `seconds`. Send `false` as soon as what you
+  time stops (the treadmill stops, a timer is paused).
+- `maxAhead` (0–60, default 6): how many seconds the app may count past the last reported `seconds`.
+  When your updates stop (Home Assistant restarts, the network drops, your automation ends) the clock
+  stops after at most that many seconds instead of running on. Choose your update interval plus a margin.
+
+An update that only changes `clock` is applied to the popup on screen (no redraw); one that also changes
+the text redraws the popup in place and keeps the clock running. Without a `clock` field `{clock}` stays
+as written.
 
 `transparent` (since 0.24.0, `web` media only, default `false`): the WebView paints no background, so a
 page with a transparent `html, body { background: transparent }` shows the TV through it. Combine with

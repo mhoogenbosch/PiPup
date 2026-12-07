@@ -189,6 +189,41 @@ sealed class PopupView(context: Context, val popup: PopupProps) : LinearLayout(c
 
     private var mProgressTicker: Runnable? = null
 
+    // 1.1.0: `{clock}` (see PopupClock). The text views that hold a placeholder, with their
+    // template; the state; and the ticker, which stops itself once it is no longer the current one.
+    private val mClockViews = mutableListOf<Pair<TextView, String>>()
+    var clockState: PopupClock.State? = null
+        private set
+    private var mClockTicker: Runnable? = null
+
+    /// Apply a clock update ([clock] null = leave the shown time as it is). [previous] is the
+    /// state of the view this one replaces in place, so a redraw keeps the clock's rhythm.
+    fun updateClock(clock: PopupProps.Clock?, previous: PopupClock.State? = clockState) {
+        if (clock == null || mClockViews.isEmpty()) return
+        val now = SystemClock.elapsedRealtime()
+        val state = PopupClock.update(previous, clock, now)
+        clockState = state
+        renderClock(state, now)
+        val ticker = object : Runnable {
+            override fun run() {
+                if (mClockTicker !== this) return  // replaced or destroyed
+                val t = SystemClock.elapsedRealtime()
+                renderClock(state, t)
+                PopupClock.nextTickIn(state, t)?.let { postDelayed(this, it) }
+            }
+        }
+        mClockTicker = ticker
+        PopupClock.nextTickIn(state, now)?.let { postDelayed(ticker, it) }
+    }
+
+    private fun renderClock(state: PopupClock.State, now: Long) {
+        val seconds = PopupClock.valueAt(state, now)
+        for ((view, template) in mClockViews) {
+            val text = PopupClock.render(template, seconds)
+            if (view.text.toString() != text) view.text = text
+        }
+    }
+
     open fun create() {
         inflate(context, R.layout.popup,this)
 
@@ -226,6 +261,7 @@ sealed class PopupView(context: Context, val popup: PopupProps) : LinearLayout(c
             textcol.removeView(title)
         } else {
             title.text = popup.title
+            if (popup.clock != null && popup.title.contains(PopupClock.PLACEHOLDER)) mClockViews.add(title to popup.title)
             title.textSize = popup.titleSize
             title.setTextColor(parseColorOrDefault(popup.titleColor, PopupProps.DEFAULT_TITLE_COLOR))
         }
@@ -234,6 +270,7 @@ sealed class PopupView(context: Context, val popup: PopupProps) : LinearLayout(c
             textcol.removeView(message)
         } else {
             message.text = popup.message
+            if (popup.clock != null && popup.message.contains(PopupClock.PLACEHOLDER)) mClockViews.add(message to popup.message)
             message.textSize = popup.messageSize
             message.setTextColor(parseColorOrDefault(popup.messageColor, PopupProps.DEFAULT_MESSAGE_COLOR))
         }
@@ -382,6 +419,7 @@ sealed class PopupView(context: Context, val popup: PopupProps) : LinearLayout(c
 
     open fun destroy() {
         mProgressTicker = null  // the ticker stops itself on its next frame
+        mClockTicker = null     // likewise, on its next second
     }
 
     /// Resting alpha of the popup: `opacity` (0.24.0), else fully opaque.

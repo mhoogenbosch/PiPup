@@ -1105,6 +1105,8 @@ class PiPupService : Service(), WebServer.Handler {
                     speak(popup.tts, popup.ttsLanguage)
                 }
                 current.props = popup
+                // 1.1.0: a clock update (left out of sameContent) goes into the view on screen
+                current.view.updateClock(popup.clock)
                 // A re-send can land inside the exit animation of natural expiry: stop it
                 // and put the view back at rest, and bump the generation so its end action
                 // (should it still fire) no longer removes the popup we just answered 200 for.
@@ -1126,6 +1128,8 @@ class PiPupService : Service(), WebServer.Handler {
             val params = windowParams(popup, key)
             applyStackOffset(params, popup, key)
             val view = buildView(popup, key)
+            // 1.1.0: a redraw in place continues the clock of the view it replaces
+            view.updateClock(popup.clock, previous = current?.takeIf { !popup.bringToFront }?.view?.clockState)
             val now = SystemClock.elapsedRealtime()
 
             // the popup this one redraws in place, or null when it opens a new window
