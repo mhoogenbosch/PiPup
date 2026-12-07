@@ -384,11 +384,19 @@ sealed class PopupView(context: Context, val popup: PopupProps) : LinearLayout(c
         mProgressTicker = null  // the ticker stops itself on its next frame
     }
 
-    /// Entrance animation (0.19.0). Runs once per *build*: an update-in-place reuses
-    /// the view and never comes back here, so a re-notified popup does not keep
-    /// sliding in. Unknown names fall back to appearing instantly.
     /// Resting alpha of the popup: `opacity` (0.24.0), else fully opaque.
     private val targetAlpha: Float get() = (popup.opacity ?: 1f).coerceIn(0f, 1f)
+
+    /// Show at rest without an entrance (2026-12-07): a redraw in place of a popup that is
+    /// already on screen. The new view starts at alpha 1, so `opacity` is applied here.
+    fun showAtRest() {
+        alpha = targetAlpha
+    }
+
+    /// Entrance animation (0.19.0) of a popup that opens a new window. An update with the same
+    /// content keeps the view and never comes here; a redraw with new content calls
+    /// [showAtRest] instead (2026-12-07), so a re-notified popup neither slides in nor fades
+    /// in again. Unknown names fall back to appearing instantly.
 
     fun animateIn() {
         alpha = targetAlpha
