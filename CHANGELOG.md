@@ -8,6 +8,12 @@ Every version below has a [GitHub release](https://github.com/mhoogenbosch/PiPup
 full story (English and Dutch) and the APK.
 
 ## [Unreleased]
+### Fixed
+- **A popup updated in place no longer blinks or chimes.** When a popup with the same id was already on
+  screen and came back with new content (a progress banner sent every few seconds), PiPup played the
+  entrance `animation` and the `sound` again: with `fade` the popup blinked on every update. It now
+  appears at rest; `tts` speaks only when its text changed. A new popup, or one sent with
+  `bringToFront`, still animates and plays its sound.
 
 ## [v1.0.0] — 2026-11-25 (what plays, seek, click, the app in front, a picture of the screen)
 Everything from the 0.32.0 and 0.33.0 test releases (#83, #88, #89), in one release. There is no 0.32.0
