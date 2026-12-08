@@ -38,7 +38,8 @@ data class PopupProps(
     // overlays, and Android 12+ lets the dream hide them altogether. false keeps the screensaver.
     val dismissScreensaver: Boolean = true,
     // 0.18.0: optional notification sound when a popup is (newly) shown: "default" = built-in
-    // chime, or a URL to an audio clip. Not replayed on an update-in-place of the same popup.
+    // chime, or a URL to an audio clip. Not replayed on an update-in-place of the same popup
+    // (unchanged content, or a redraw with new content: see entranceAfter).
     val sound: String? = null,
     val soundVolume: Float? = null,       // 0..1; device notification volume when omitted
     // 0.19.0: button text size in sp (padding scales along); null = the classic look
@@ -113,6 +114,18 @@ data class PopupProps(
     fun sameContent(other: PopupProps): Boolean =
         copy(duration = 0, tts = null, ttsLanguage = null, sound = null, soundVolume = null, bringToFront = false, callback = null) ==
                 other.copy(duration = 0, tts = null, ttsLanguage = null, sound = null, soundVolume = null, bringToFront = false, callback = null)
+
+    /// What a newly drawn view plays as it appears (2026-12-07). [previous] is the popup with the
+    /// same id that was already on screen when this one redraws it in place, or null when this one
+    /// opens a new window (new id, or `bringToFront`). A redraw is an update of a popup the viewer
+    /// already sees (a progress banner sent every few seconds), so it replays no entrance animation
+    /// and no sound: before this, `animation: fade` made such a banner blink on every update. TTS
+    /// speaks only when its text changed, as on the unchanged-content path.
+    fun entranceAfter(previous: PopupProps?): Entrance =
+        if (previous == null) Entrance(animate = true, sound = !sound.isNullOrBlank(), speak = !tts.isNullOrBlank())
+        else Entrance(animate = false, sound = false, speak = !tts.isNullOrBlank() && tts != previous.tts)
+
+    data class Entrance(val animate: Boolean, val sound: Boolean, val speak: Boolean)
 
     @JsonIgnoreProperties(ignoreUnknown = true)
     data class Button(val id: String, val label: String)
