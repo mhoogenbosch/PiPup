@@ -9,6 +9,15 @@ full story (English and Dutch) and the APK.
 
 ## [Unreleased]
 
+## [v1.1.0-beta.7] — 2026-12-08 (seventh test release: a media-only full-bleed popup rounds all four corners)
+A **prerelease**, like the betas before. Goes with ha-pipup 2.1.0b6 (no change needed there). Reported by @MaxiBass (#105).
+### Fixed
+- **A media-only popup with `mediaFullBleed` rounds all four corners** (#105). The full-bleed frame rounds only
+  its top corners and leaves the bottom ones to the title and message row under it. Without a title, message,
+  icon or buttons that row is gone, so the bottom corners stayed square and a strip of background showed under
+  the video. Now the frame takes the popup's `cornerRadius` on all four corners and sits flush with the
+  border: a clean picture-in-picture camera window with a transparent background.
+
 ## [v1.1.0-beta.6] — 2026-12-08 (sixth test release: no empty session of another app, an ignored volume level)
 A **prerelease**, like the betas before. Goes with ha-pipup 2.1.0b6. Reported by @4hot (#102).
 ### Fixed
@@ -1086,6 +1095,7 @@ outside, plus the endpoint to see them.
 - The first fork releases: `/state` endpoint with popup visibility and screen state, a popup counter,
   the dismiss watchdog (`watchdogCleanups`), and the groundwork the later versions build on.
 
+[v1.1.0-beta.7]: https://github.com/mhoogenbosch/PiPup/releases/tag/v1.1.0-beta.7
 [v1.1.0-beta.6]: https://github.com/mhoogenbosch/PiPup/releases/tag/v1.1.0-beta.6
 [v1.1.0-beta.5]: https://github.com/mhoogenbosch/PiPup/releases/tag/v1.1.0-beta.5
 [v1.1.0-beta.4]: https://github.com/mhoogenbosch/PiPup/releases/tag/v1.1.0-beta.4
