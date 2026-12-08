@@ -8,6 +8,9 @@ Every version below has a [GitHub release](https://github.com/mhoogenbosch/PiPup
 full story (English and Dutch) and the APK.
 
 ## [Unreleased]
+
+## [v1.1.0-beta.6] — 2026-12-08 (sixth test release: no empty session of another app, an ignored volume level)
+A **prerelease**, like the betas before. Goes with ha-pipup 2.1.0b6. Reported by @4hot (#102).
 ### Fixed
 - **A popup updated in place no longer blinks or chimes.** When a popup with the same id was already on
   screen and came back with new content (a progress banner sent every few seconds), PiPup played the
@@ -1083,6 +1086,7 @@ outside, plus the endpoint to see them.
 - The first fork releases: `/state` endpoint with popup visibility and screen state, a popup counter,
   the dismiss watchdog (`watchdogCleanups`), and the groundwork the later versions build on.
 
+[v1.1.0-beta.6]: https://github.com/mhoogenbosch/PiPup/releases/tag/v1.1.0-beta.6
 [v1.1.0-beta.5]: https://github.com/mhoogenbosch/PiPup/releases/tag/v1.1.0-beta.5
 [v1.1.0-beta.4]: https://github.com/mhoogenbosch/PiPup/releases/tag/v1.1.0-beta.4
 [v1.1.0-beta.3]: https://github.com/mhoogenbosch/PiPup/releases/tag/v1.1.0-beta.3
