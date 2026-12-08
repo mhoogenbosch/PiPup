@@ -104,12 +104,14 @@ sealed class PopupView(context: Context, val popup: PopupProps) : LinearLayout(c
 
     /// Full-bleed layout: the popup keeps only its border inset, so the media frame spans the
     /// whole width with its top corners clipped to the popup's; the text and button rows carry
-    /// the padding instead (the buttons row sets its own when it is built).
+    /// the padding instead (the buttons row sets its own when it is built). With nothing under
+    /// the media (#105) the frame takes all four corners and the popup no gap below it.
     private fun applyFullBleed(frame: FrameLayout, header: LinearLayout, pad: Int, border: Int, radius: Float) {
+        val alone = popup.nothingBelowMedia
         // compact text block under the media, like a TV camera notification: a smaller gap
         // above and below, and no extra font padding between title and message
         val gap = (pad * 2) / 3
-        setPadding(border, border, border, gap)
+        setPadding(border, border, border, if (alone) border else gap)
         frame.setPadding(0, 0, 0, 0)
         header.setPadding(pad, gap, pad, 0)
         header.findViewById<TextView>(R.id.popup_title)?.includeFontPadding = false
@@ -117,8 +119,10 @@ sealed class PopupView(context: Context, val popup: PopupProps) : LinearLayout(c
         val clip = (radius - border).coerceAtLeast(0f)
         frame.outlineProvider = object : android.view.ViewOutlineProvider() {
             override fun getOutline(view: View, outline: android.graphics.Outline) {
-                // extend below the frame so only the top corners are rounded
-                outline.setRoundRect(0, 0, view.width, view.height + clip.toInt(), clip)
+                // extend below the frame so only the top corners are rounded, unless the
+                // frame is the whole popup: then its bottom corners are the popup's too
+                val extend = if (alone) 0 else clip.toInt()
+                outline.setRoundRect(0, 0, view.width, view.height + extend, clip)
             }
         }
         frame.clipToOutline = clip > 0f

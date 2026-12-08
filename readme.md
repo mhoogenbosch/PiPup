@@ -752,7 +752,8 @@ Camera popup look (since 0.28.0, each off by default; contributed by @pelkiegr, 
   poster). `liveBadgeColor` (default amber `#FFA500`) and `liveBadgePosition` (`top_left`, `top_right`,
   `bottom_left`, `bottom_right` (default)). For video, whep and web media.
 - `mediaFullBleed: true` lets the media run edge to edge across the top of the popup, its top corners rounded
-  with the popup's `cornerRadius`; title, message and buttons keep the padding.
+  with the popup's `cornerRadius`; title, message and buttons keep the padding. With nothing under the media
+  (no title, message, icon or buttons) all four corners are rounded: a clean picture-in-picture window.
 - `buttonsInline: true` puts the buttons at the end of the title/message row instead of on their own row,
   e.g. a single compact "✕". A popup without title, message or icon keeps its button row.
 

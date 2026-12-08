@@ -93,6 +93,12 @@ data class PopupProps(
     val coversScreen: Boolean
         get() = fullscreen || (media as? Media.Grid)?.fullscreen == true
 
+    /// Media and nothing under it: no title, message or icon (the header row is dropped) and no
+    /// buttons. A full-bleed frame then rounds all four corners itself (#105).
+    val nothingBelowMedia: Boolean
+        get() = media != null && title.isNullOrEmpty() && message.isNullOrEmpty() &&
+            icon.isNullOrEmpty() && buttons.isEmpty()
+
     val indefinite: Boolean
         get() = duration <= 0
 
