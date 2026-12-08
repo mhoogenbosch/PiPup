@@ -28,7 +28,9 @@ import android.view.KeyEvent
 ///   instead when media session access is granted (see MediaSessions.transport).
 /// * **volume** - `AudioManager` on STREAM_MUSIC. On a TV that passes volume through to
 ///   the set or an amplifier over HDMI-CEC (`isVolumeFixed`), an absolute level cannot be
-///   set; steps and mute are still sent and the platform forwards them where it can.
+///   set; steps and mute are still sent and the platform forwards them where it can. Some
+///   such devices do not say so (`isVolumeFixed` false) and ignore a level without an error
+///   (#102): the level is read back, and a level that did not take is a 409 `volume_ignored`.
 /// * **home / back** - only with the accessibility service enabled (the same opt-in that
 ///   already serves as the screen-off fallback); otherwise reported as unavailable.
 ///
@@ -283,6 +285,15 @@ object TvControl {
 
     // ---------------------------------------------------------------- volume
 
+    /// #102: true once the TV ignored an absolute level (no error, but the level stayed where
+    /// it was): there the volume goes to the TV over HDMI-CEC while `isVolumeFixed` says false.
+    /// Back to false when a later level does take. Kept in memory only: after a restart the
+    /// first level finds out again.
+    @Volatile private var ignoresLevel = false
+
+    const val VOLUME_IGNORED_MESSAGE = "the TV ignored the level: on this device the volume goes " +
+        "to the TV over HDMI-CEC; use step=up|down or mute"
+
     fun volumeState(context: Context): Map<String, Any?> {
         val am = context.getSystemService(Context.AUDIO_SERVICE) as AudioManager
         return try {
@@ -295,7 +306,10 @@ object TvControl {
                 "muted" to am.isStreamMute(AudioManager.STREAM_MUSIC),
                 // true = the volume belongs to the TV set / amplifier (HDMI-CEC, passthrough):
                 // no absolute level, only steps and mute
-                "fixed" to am.isVolumeFixed
+                "fixed" to am.isVolumeFixed,
+                // #102: false when level= cannot work here: a fixed volume, or the TV ignored
+                // the last level (until one takes). Steps and mute work either way.
+                "absolute" to (!am.isVolumeFixed && !ignoresLevel)
             )
         } catch (ex: Throwable) {
             Log.e(LOG_TAG, "volume state failed: ${ex.message}")
@@ -320,7 +334,19 @@ object TvControl {
                             "amplifier over HDMI-CEC); use step=up|down or mute", volumeState(context))
                     }
                     val max = am.getStreamMaxVolume(AudioManager.STREAM_MUSIC)
-                    am.setStreamVolume(AudioManager.STREAM_MUSIC, percentToStep(pct, max), flags)
+                    val before = am.getStreamVolume(AudioManager.STREAM_MUSIC)
+                    val target = percentToStep(pct, max)
+                    am.setStreamVolume(AudioManager.STREAM_MUSIC, target, flags)
+                    // #102: AudioService sets the index before it returns, so it reads back at
+                    // once; a full-volume HDMI-CEC device keeps it where it was, without an error
+                    val after = am.getStreamVolume(AudioManager.STREAM_MUSIC)
+                    if (levelIgnored(before, target, after)) {
+                        ignoresLevel = true
+                        Log.i(LOG_TAG, "level step $target ignored: the volume stayed at step $before")
+                        return Result(false, 409, VOLUME_IGNORED_MESSAGE,
+                            volumeState(context) + ("error" to "volume_ignored"))
+                    }
+                    if (after != before) ignoresLevel = false
                 }
                 !step.isNullOrBlank() -> {
                     val dir = when (step.lowercase()) {
@@ -350,6 +376,11 @@ object TvControl {
         }
     }
 }
+
+/// #102: a level was asked that differs from the current one ([before] -> [target]), and the
+/// volume read back afterwards ([after]) did not move: the device ignored it.
+internal fun levelIgnored(before: Int, target: Int, after: Int): Boolean =
+    target != before && after == before
 
 /// Volume step -> percentage (0-100, rounded). A device without steps reads as 0.
 internal fun stepToPercent(step: Int, max: Int): Int =

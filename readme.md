@@ -1062,6 +1062,16 @@ curl -X POST "http://tv:7979/volume?level=30"
   amplifier over HDMI-CEC, `/state.volume.fixed` is `true`: `level=` then answers 501, while `step` and
   `mute` are passed on and the platform forwards them over CEC where it can. A volume change, also one
   made with the remote, is pushed as `volume_changed`.
+- Some of those boxes do not say so (`fixed: false`) and ignore a level without an error. Since 1.1.0
+  (#102) PiPup reads the level back: when it did not move, `level=` answers **409** with
+  `"error": "volume_ignored"` and the volume as it is, and `/state.volume.absolute` turns `false` until a
+  later level does take. `absolute` is also `false` when `fixed` is `true`: it says whether `level=` works.
+
+  ```json
+  {"ok": false, "error": "volume_ignored",
+   "message": "the TV ignored the level: on this device the volume goes to the TV over HDMI-CEC; use step=up|down or mute",
+   "level": 100, "step": 15, "max": 15, "muted": false, "fixed": false, "absolute": false}
+  ```
 - PiPup cannot see which app is in the foreground (that needs usage access, a grant with no screen on a
   TV). `/state.control.lastLaunched` is only what PiPup itself started. With
   [media session access](#media-sessions), `/state.media.package` shows which app plays.
@@ -1177,12 +1187,17 @@ curl -X POST "http://tv:7979/media/seek?by=-10000"      # back 10 seconds
 
 - `state` is `playing`, `paused`, `buffering` or `stopped`. `positionMs` is the position at
   `positionUpdatedAt` (the moment of the answer); `null` fields are ones the app does not report.
-- With nothing playing: `{"access": true, "package": null}`. Of several sessions, the first one that plays
-  is reported, in Android's priority order.
-- When nothing plays, `reason` (1.1.0) says why: `no_session` (Android lists no session at all),
-  `no_session_in_front` (the app in front has none, so what is reported belongs to another app; needs
-  [usage access](#the-app-in-front)), or `stopped` (the reported session is stopped). A paused session
-  has no `reason`. Plex on a TCL and on a SHIELD publishes no session at all.
+- **Which session** (since 1.1.0, #102), in Android's priority order: one that plays or buffers, from
+  any app. Otherwise, when the app in front is known ([usage access](#the-app-in-front)), that app's own
+  session in any state, or none at all; a session another app left behind is not reported then. Without
+  usage access: a paused session, then a stopped one with a title, but never an empty one (stopped
+  without a title, as Jellyfin leaves behind after playback). `GET /media/art` follows the same choice.
+- With no session to report: `{"access": true, "package": null, "reason": "no_session"}` or
+  `"reason": "no_session_in_front"`.
+- When nothing plays, `reason` (1.1.0) says why: `no_session` (Android lists no session at all, or only
+  empty ones and the app in front is unknown), `no_session_in_front` (there are sessions, but the app in
+  front has none of its own and none plays; `package` is then `null`), or `stopped` (the reported session
+  is stopped). A paused session has no `reason`. Plex on a TCL and on a SHIELD publishes no session at all.
 - **Only active sessions count.** Android lists a session only while the app marks it active. Most players
   do that while they play (tested: Spotify on Fire TV), but not every app: SmartTube plays with an inactive
   session and stays invisible here, as do apps that keep their session inactive while paused.
@@ -1484,7 +1499,7 @@ Returns the current state as JSON:
   "power": { "canWake": true, "canSleep": true, "sleepMethod": "device_admin" },
   "control": { "launch": true, "keys": ["play_pause", "play", "pause", "stop", "next", "previous",
                "rewind", "fast_forward"], "lastLaunched": "com.netflix.ninja", "lastLaunchedSecondsAgo": 300 },
-  "volume": { "level": 47, "step": 7, "max": 15, "muted": false, "fixed": false },
+  "volume": { "level": 47, "step": 7, "max": 15, "muted": false, "fixed": false, "absolute": true },
   "permissions": {
     "overlay": true, "installPackages": true, "autoStart": null,
     "deviceAdmin": true, "accessibility": false, "complete": true,
@@ -1504,7 +1519,8 @@ Since 1.0.0 `control` also has `click` (the control service is on), `tap` (it ma
 [Media sessions](#media-sessions).
 
 Since v0.29.0 `control` lists what [TV control](#tv-control) can do here, and `volume` the media volume
-(`fixed: true` = it belongs to the TV set or amplifier).
+(`fixed: true` = it belongs to the TV set or amplifier). Since 1.1.0 (#102) `volume.absolute` says
+whether `level=` works: `false` with a fixed volume, or after the TV ignored a level (until one takes).
 
 Since v0.24.0 `popups` lists every popup on screen in stack order (the last one is on top; `id` is
 `null` for the popup sent without an id). `visible` is true while any popup is up, and `popup` is the

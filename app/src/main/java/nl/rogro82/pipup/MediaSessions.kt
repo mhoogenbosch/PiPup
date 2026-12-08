@@ -89,9 +89,28 @@ object MediaSessions {
             "${context.packageName}/${MediaListenerService::class.java.name} (install.sh --media)"
     }
 
-    /// The session /media reports: the first one that plays, else the first one.
-    private fun pick(list: List<MediaController>): MediaController? =
-        list.firstOrNull { isPlaying(it.playbackState?.state) } ?: list.firstOrNull()
+    /// The session /media and /media/art report ([reportTarget], #102), with the app in front
+    /// when it was needed to choose (null while a session plays or buffers, and without usage
+    /// access).
+    private class Reported(val controller: MediaController?, val front: String?)
+
+    private fun reported(context: Context, list: List<MediaController>): Reported {
+        val sessions = list.map { sessionInfo(it) }
+        val front = if (sessions.any { isActive(it.state) }) null
+            else try { ForegroundApp.current(context)?.pkg } catch (_: Throwable) { null }
+        return Reported(reportTarget(sessions, front)?.let { list[it] }, front)
+    }
+
+    /// What [reportTarget] needs of a session. A session that dies while it is read counts as
+    /// empty, so it is never chosen over one that can still be read.
+    private fun sessionInfo(controller: MediaController): SessionInfo {
+        val state = try { controller.playbackState?.state } catch (_: Throwable) { null }
+        val title = try {
+            val meta = controller.metadata
+            meta?.getString(MediaMetadata.METADATA_KEY_TITLE) ?: meta?.getString(MediaMetadata.METADATA_KEY_DISPLAY_TITLE)
+        } catch (_: Throwable) { null }
+        return SessionInfo(controller.packageName, state, !title.isNullOrBlank())
+    }
 
     /// GET /media and /state.media. Never throws: it is part of every /state and push, and a
     /// session that dies while it is read (a DeadObjectException) must not take those down.
@@ -115,16 +134,15 @@ object MediaSessions {
 
     private fun sessionSnapshot(context: Context): Map<String, Any?> = try {
         val list = controllers(context)
-        val controller = list?.let { pick(it) }
+        val chosen = list?.let { reported(context, it) }
+        val controller = chosen?.controller
         when {
-            list == null -> mapOf("access" to false, "reason" to reason(context))
-            controller == null -> mapOf("access" to true, "package" to null, "reason" to "no_session")
+            list == null || chosen == null -> mapOf("access" to false, "reason" to reason(context))
+            controller == null -> mapOf("access" to true, "package" to null,
+                "reason" to noSessionReason(list.isNotEmpty(), chosen.front))
             else -> {
                 val described = describe(controller)
-                val why = if (isPlaying(controller.playbackState?.state)) null else {
-                    val front = try { ForegroundApp.current(context)?.pkg } catch (_: Throwable) { null }
-                    mediaReason(list.map { it.packageName }, described.state, front)
-                }
+                val why = mediaReason(list.map { it.packageName }, described.state, chosen.front)
                 mapOf("access" to true) + described.toMap() + (if (why != null) mapOf("reason" to why) else emptyMap())
             }
         }
@@ -206,8 +224,8 @@ object MediaSessions {
 
     /// The session a command (a media key, a seek) is for: that of [pkg], else the one
     /// [commandTarget] picks (1.1.0-beta.3, #95). Null result = no access; a [TvControl.Result]
-    /// = why there is none. Unlike [sessionFor] (/media/art) it never falls back to a stopped
-    /// session of another app.
+    /// = why there is none. Stricter than [sessionFor] (/media/art): it never takes a stopped
+    /// session, not even one with a title.
     private fun commandSessionFor(context: Context, pkg: String?): Pair<MediaController?, TvControl.Result?>? {
         val list = controllers(context) ?: return null
         if (pkg != null) {
@@ -223,16 +241,19 @@ object MediaSessions {
         return null to TvControl.Result(false, 409, why, mapOf("session" to false, "foreground" to front))
     }
 
-    /// The session a request is about: that of [pkg], else the one /media reports.
+    /// The session a request is about: that of [pkg], else the one /media reports ([reported]).
     /// Null result = no access; a [TvControl.Result] = the reason there is no session.
     private fun sessionFor(context: Context, pkg: String?): Pair<MediaController?, TvControl.Result?>? {
         val list = controllers(context) ?: return null
-        return if (pkg != null) {
-            list.firstOrNull { it.packageName == pkg }?.let { it to null }
+        if (pkg != null) {
+            return list.firstOrNull { it.packageName == pkg }?.let { it to null }
                 ?: (null to TvControl.Result(false, 404, "$pkg has no media session"))
-        } else {
-            pick(list)?.let { it to null } ?: (null to TvControl.Result(false, 404, "nothing is playing"))
         }
+        val chosen = reported(context, list)
+        chosen.controller?.let { return it to null }
+        val why = if (noSessionReason(list.isNotEmpty(), chosen.front) == "no_session_in_front")
+            "${chosen.front} (in front) has no media session" else "nothing is playing"
+        return null to TvControl.Result(false, 404, why)
     }
 
     /// POST /key for a media key (0.32.0-beta.4, #83): straight into the app's own media
@@ -485,7 +506,8 @@ object MediaSessions {
             guarded("change check") {
                 val context = appContext ?: return@guarded
                 val list = controllers(context) ?: return@guarded
-                val now = pick(list)?.let { describe(it) } ?: Snapshot.NONE
+                // the session /media reports, so a push is about the same one (#102)
+                val now = reported(context, list).controller?.let { describe(it) } ?: Snapshot.NONE
                 if (worthPushing(lastPushed, now)) {
                     lastPushed = now
                     onChange?.invoke()
@@ -654,12 +676,6 @@ internal fun seekTarget(current: Long?, absolute: Long?, relative: Long?, durati
     return if (durationMs != null && durationMs > 0) clamped.coerceAtMost(durationMs) else clamped
 }
 
-/// 1.1.0-beta.3 (#95): which session a command without `package` is for, as an index into
-/// [states] (package, PlaybackState state), or null for none. A session that plays or buffers
-/// wins, so a key while Spotify plays in the background is for Spotify. Otherwise only a
-/// paused session: of the app in front [foreground] when that is known, else any paused one.
-/// Never a stopped session: on @Ltek's SHIELD Plex publishes none, and the first session in
-/// the list (another app's, stopped) took play, pause and seek with a 200 while Plex played on.
 /// 1.1.0-beta.4 (#95, asked by @Ltek): why /media reports nothing that plays, as `reason`, so a
 /// caller can tell it apart from no access (`access: false`, which has its own `reason`).
 /// [packages] are the apps with an active session, [state] that of the reported one
@@ -676,12 +692,49 @@ internal fun mediaReason(packages: List<String>, state: String?, foreground: Str
     else -> null
 }
 
+/// #102: `reason` when /media reports no session. `no_session_in_front` when there are sessions
+/// but the app in front ([foreground], known) has none of its own and none plays; `no_session`
+/// when there is no session at all, or only empty ones and the app in front is unknown.
+internal fun noSessionReason(anySession: Boolean, foreground: String?): String =
+    if (anySession && foreground != null) "no_session_in_front" else "no_session"
+
+/// Playing, or about to (buffering, connecting): such a session wins, whatever app it is of.
+internal fun isActive(state: Int?): Boolean =
+    isPlaying(state) || state == PlaybackState.STATE_BUFFERING || state == PlaybackState.STATE_CONNECTING
+
+/// 1.1.0-beta.3 (#95): which session a command without `package` is for, as an index into
+/// [states] (package, PlaybackState state), or null for none. A session that plays or buffers
+/// wins, so a key while Spotify plays in the background is for Spotify. Otherwise only a
+/// paused session: of the app in front [foreground] when that is known, else any paused one.
+/// Never a stopped session: on @Ltek's SHIELD Plex publishes none, and the first session in
+/// the list (another app's, stopped) took play, pause and seek with a 200 while Plex played on.
 internal fun commandTarget(states: List<Pair<String, Int?>>, foreground: String?): Int? {
-    val active = states.indexOfFirst { (_, state) ->
-        isPlaying(state) || state == PlaybackState.STATE_BUFFERING || state == PlaybackState.STATE_CONNECTING
-    }
+    val active = states.indexOfFirst { (_, state) -> isActive(state) }
     if (active >= 0) return active
     val paused = states.withIndex().filter { it.value.second == PlaybackState.STATE_PAUSED }
     return if (foreground != null) paused.firstOrNull { it.value.first == foreground }?.index
     else paused.firstOrNull()?.index
+}
+
+/// A session as [reportTarget] sees it: its app, its PlaybackState state (null when it has
+/// none) and whether its metadata carries a title (TITLE or DISPLAY_TITLE, not blank).
+internal data class SessionInfo(val pkg: String, val state: Int?, val hasTitle: Boolean)
+
+/// #102: which session /media and /media/art report, as an index into
+/// [sessions] (Android's priority order), or null for none.
+/// 1. A session that plays or buffers wins, from any app.
+/// 2. Else, when the app in front [foreground] is known: its own session in any state, or none.
+///    On @Ltek's TV Jellyfin kept an empty session (STATE_NONE, no title) after its playback
+///    ended, and /media reported that while LazyMedia played in front without a session; the
+///    app in front has no session then, and /media says so (`no_session_in_front`), which also
+///    lets its Watch Next tile through.
+/// 3. Else (no usage access): a paused session, then a stopped one, but never an empty one
+///    (stopped, none or error without a title).
+internal fun reportTarget(sessions: List<SessionInfo>, foreground: String?): Int? {
+    val active = sessions.indexOfFirst { isActive(it.state) }
+    if (active >= 0) return active
+    if (foreground != null) return sessions.indexOfFirst { it.pkg == foreground }.takeIf { it >= 0 }
+    val paused = sessions.indexOfFirst { it.state == PlaybackState.STATE_PAUSED }
+    if (paused >= 0) return paused
+    return sessions.indexOfFirst { stateName(it.state) == "stopped" && it.hasTitle }.takeIf { it >= 0 }
 }

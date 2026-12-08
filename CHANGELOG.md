@@ -14,6 +14,18 @@ full story (English and Dutch) and the APK.
   entrance `animation` and the `sound` again: with `fade` the popup blinked on every update. It now
   appears at rest; `tts` speaks only when its text changed. A new popup, or one sent with
   `bringToFront`, still animates and plays its sound.
+- **`/media` no longer reports an empty session of another app** (#102). After Jellyfin's playback ended
+  it kept a session without state or title, and `/media` reported that while LazyMedia played in front
+  without a session, so a controller showed Jellyfin, stopped. Now a session that plays or buffers wins
+  from any app; otherwise the app in front gets its own session, or none: `package: null` with
+  `reason: "no_session_in_front"` (and its Watch Next tile, if it has one). Without usage access a
+  paused session comes first, then a stopped one with a title, never an empty one. `/media/art` follows
+  the same choice.
+- **A volume level the TV ignores is reported, not answered with ok** (#102). On some HDMI-CEC boxes the
+  volume belongs to the TV while `fixed` says false, and `level=` was dropped without an error. PiPup now
+  reads the level back: when it did not move, `POST /volume?level=` answers **409** `volume_ignored`, and
+  `/state.volume.absolute` is `false` until a later level takes (also `false` with a fixed volume). Use
+  `step=up|down` or `mute` there.
 
 ## [v1.1.0-beta.5] — 2026-12-03 (fifth test release: Watch Next for apps without a media session)
 A **prerelease**, like the betas before. Goes with ha-pipup 2.1.0b5. Asked for by @Ltek (#95).
