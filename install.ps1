@@ -53,6 +53,10 @@ param(
     # nothing plays. Package names only
     [switch]$Apps,
 
+    # app >= 1.1.0-beta.5: let PiPup read the Watch Next row (needs -Apps too), so /media has
+    # the title, episode and poster of the app in front when it publishes no media session
+    [switch]$WatchNext,
+
     # app >= 1.0.0, Android 11+: switch GET /screen.jpg on, a picture of the screen for a
     # request that carries the token. Enables the "PiPup control" service and sets a new
     # random token, which is printed once. Off by default
@@ -286,6 +290,12 @@ foreach ($device in $Devices) {
         Write-Host '  - usage access requested (verifying below)'
     }
 
+    # 1.1.0-beta.5 (#95): READ_TV_LISTINGS, for the Watch Next row of other apps.
+    if ($WatchNext) {
+        adb -s $target shell "pm grant $Package android.permission.READ_TV_LISTINGS" | Out-Null
+        Write-Host '  - Watch Next access requested (verifying below)'
+    }
+
     # 1.0.0 (#83): the separate "PiPup control" service and the apps it may press in.
     # The list can only be set like this (adb), never over the LAN.
     # 1.0.0 (#89): the same service takes the picture for GET /screen.jpg.
@@ -386,6 +396,13 @@ foreach ($device in $Devices) {
                 Write-Ok 'app in front readable (foreground in /state)'
             } else {
                 Write-Warn 'usage access NOT granted (app older than 1.0.0, or this Android refuses it)'
+            }
+        }
+        if ($WatchNext) {
+            if ($state.permissions.tvListings) {
+                Write-Ok 'Watch Next readable'
+            } else {
+                Write-Warn 'Watch Next access NOT granted (app older than 1.1.0-beta.5, or this Android refuses it)'
             }
         }
         if ($Screen) {

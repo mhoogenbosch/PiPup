@@ -8,12 +8,164 @@ Every version below has a [GitHub release](https://github.com/mhoogenbosch/PiPup
 full story (English and Dutch) and the APK.
 
 ## [Unreleased]
+
+## [v1.1.0] — 2026-12-10 (control a TV with PiPup alone, Watch Next, popup width, a clock that ticks)
+The stable release of everything tested in beta.1 to beta.8 (below). Goes with ha-pipup 2.1.0. Most of it
+was asked for by @Ltek (#95), with reports and fixes from @Zlate87 (#97, #100), @vMoff (#101), @4hot (#102)
+and @MaxiBass (#105). Nothing to change in your automations: everything new is optional.
+### Added
+- **Control a TV with PiPup alone** (#95): `POST /key?key=wakeup` (screen on, screensaver ended, nothing
+  else), the D-pad and OK (`up|down|left|right|ok`, Android 13 and later, through PiPup's accessibility
+  service) and `close_dialogs` (up to Android 11). `/state.control.keys` lists what works on that device.
+- **More media fields** in `/media` and `/state.media`: `subtitle`, `description`, `albumArtist`,
+  `discNumber` and `trackNumber`, so a controller can find a series, season and episode.
+- **`/media` says why nothing plays**, in `reason`: `no_session`, `no_session_in_front` or `stopped`.
+- **Watch Next** (#95): for an app without a media session (Plex on a TCL or a SHIELD), `/media.watchNext`
+  has the tile that app put on the launcher's *Continue watching* row: title, episode, season, saved
+  position. `GET /media/art?watchNext=true` returns its poster. Needs usage access and `READ_TV_LISTINGS`
+  over adb (`install.sh --watch-next` / `install.ps1 -WatchNext`).
+- **`width` on a popup** (#101): a fixed width in pixels; the height follows the content.
+- **A clock that ticks on the TV**: `{clock}` in `title` or `message` with `clock: {seconds, running,
+  maxAhead}` shows a running time that the app advances every second between updates. It never counts
+  more than `maxAhead` seconds (default 6) past the last reported time, so it stops by itself when the
+  updates stop.
+### Fixed
+- **A popup updated in place no longer blinks or chimes**: the entrance animation and sound play only for
+  a new popup (or with `bringToFront`); `tts` speaks only when its text changed.
+- **A video popup over YouTube or live TV stayed empty on a MediaTek TV** (#97, #100 by @Zlate87): automatic
+  mode now falls back to the software decoder when the hardware decoder fails or shows no first frame.
+  `softwareDecoder: true` also finds software decoders by name.
+- **Play, pause and seek no longer go to another app's stopped session**; `/media` no longer reports an
+  empty session of another app (#95, #102).
+- **A volume level the TV ignores answers 409 `volume_ignored`** instead of ok (#102, some HDMI-CEC boxes);
+  `/state.volume.absolute` says whether levels work.
+- **The app in front could stay on the launcher after a wake**: PiPup now looks back a minute for the
+  "moved to the front" event.
+- **A media-only popup with `mediaFullBleed` rounds all four corners** (#105).
+### Changed
+- `POST /key` says whether a media session took the key (`session`, `via`).
+- `POST /media/seek` without a session to seek answers 409 (was 404, or a 200 for the wrong session).
+- Popup windows ask for hardware acceleration explicitly; an audio error with `muted: false` retries muted;
+  an unrecoverable video error is reported in `/state.lastPopup.mediaError`.
+
+
+## [v1.1.0-beta.8] — 2026-12-10 (eighth test release: a clock that ticks on the TV)
+A **prerelease**, like the betas before. Goes with ha-pipup 2.1.0b7, which adds `clock` to `pipup.show`. Also in #104.
+### Added
+- **A clock that ticks on the TV**: `{clock}` in `title` or `message`, with `clock: {seconds, running,
+  maxAhead}`, shows a running time (`m:ss`, `h:mm:ss` from an hour) that the app advances every second
+  between updates. Asked for by Martijn for a treadmill banner updated every 5 s. Reliable by design: the
+  sender says whether it runs (`running: false` stops it at once), the app never counts more than `maxAhead`
+  seconds (default 6) past the last reported time, so it stops by itself when the updates stop, and a
+  slightly late update never makes the shown time step back or skip a second. A clock-only update changes
+  the popup on screen without a redraw.
+
+## [v1.1.0-beta.7] — 2026-12-08 (seventh test release: a media-only full-bleed popup rounds all four corners)
+A **prerelease**, like the betas before. Goes with ha-pipup 2.1.0b6 (no change needed there). Reported by @MaxiBass (#105).
+### Fixed
+- **A media-only popup with `mediaFullBleed` rounds all four corners** (#105). The full-bleed frame rounds only
+  its top corners and leaves the bottom ones to the title and message row under it. Without a title, message,
+  icon or buttons that row is gone, so the bottom corners stayed square and a strip of background showed under
+  the video. Now the frame takes the popup's `cornerRadius` on all four corners and sits flush with the
+  border: a clean picture-in-picture camera window with a transparent background.
+
+## [v1.1.0-beta.6] — 2026-12-08 (sixth test release: no empty session of another app, an ignored volume level)
+A **prerelease**, like the betas before. Goes with ha-pipup 2.1.0b6. Reported by @4hot (#102).
 ### Fixed
 - **A popup updated in place no longer blinks or chimes.** When a popup with the same id was already on
   screen and came back with new content (a progress banner sent every few seconds), PiPup played the
   entrance `animation` and the `sound` again: with `fade` the popup blinked on every update. It now
   appears at rest; `tts` speaks only when its text changed. A new popup, or one sent with
   `bringToFront`, still animates and plays its sound.
+- **`/media` no longer reports an empty session of another app** (#102). After Jellyfin's playback ended
+  it kept a session without state or title, and `/media` reported that while LazyMedia played in front
+  without a session, so a controller showed Jellyfin, stopped. Now a session that plays or buffers wins
+  from any app; otherwise the app in front gets its own session, or none: `package: null` with
+  `reason: "no_session_in_front"` (and its Watch Next tile, if it has one). Without usage access a
+  paused session comes first, then a stopped one with a title, never an empty one. `/media/art` follows
+  the same choice.
+- **A volume level the TV ignores is reported, not answered with ok** (#102). On some HDMI-CEC boxes the
+  volume belongs to the TV while `fixed` says false, and `level=` was dropped without an error. PiPup now
+  reads the level back: when it did not move, `POST /volume?level=` answers **409** `volume_ignored`, and
+  `/state.volume.absolute` is `false` until a later level takes (also `false` with a fixed volume). Use
+  `step=up|down` or `mute` there.
+
+## [v1.1.0-beta.5] — 2026-12-03 (fifth test release: Watch Next for apps without a media session)
+A **prerelease**, like the betas before. Goes with ha-pipup 2.1.0b5. Asked for by @Ltek (#95).
+### Added
+- **Watch Next** (#95): when the app in front has no media session that plays, pauses or buffers (Plex on
+  a TCL and a SHIELD), `/media` has a `watchNext` object with the tile that app put on the launcher's
+  *Continue watching / Up next* row most recently: title, episode title, season, episode, saved position,
+  duration, type and when. `GET /media/art?watchNext=true` returns its poster. Needs usage access and
+  `READ_TV_LISTINGS` over adb (`install.sh --watch-next` / `install.ps1 -WatchNext`);
+  `/state.permissions.tvListings` says whether it is there. Not a live player state: no play/pause, and
+  the position is the one the app saved. Idea from Android TV HA Bridge.
+
+## [v1.1.0-beta.4] — 2026-12-02 (fourth test release: why /media is empty, the app in front after a wake)
+A **prerelease**, like the betas before it. Goes with ha-pipup 2.1.0b4. After @Ltek's test of beta.3 on a
+TCL Google TV (#95).
+### Added
+- **`/media` says why nothing plays**, in `reason` (asked by @Ltek): `no_session` when Android lists no
+  session at all, `no_session_in_front` when the app in front has none (Plex on a TCL and a SHIELD; what
+  `/media` shows then belongs to another app; needs usage access), and `stopped` when the reported session
+  is stopped. A paused session has no `reason`. Without access, `reason` stays `not_granted` or `low_ram`.
+### Fixed
+- **The app in front could stay on the launcher after a wake.** Once, right after the TV woke, `foreground`
+  said the launcher while Plex played full screen. Each look at Android's "moved to the front" events went
+  back only 2 s before the previous look; an event recorded later than that, or a clock corrected after
+  the wake, made PiPup miss it until the next app switch. It now looks back a minute, and never past now.
+
+## [v1.1.0-beta.3] — 2026-11-30 (third test release: popup width, honest answers without a media session)
+A **prerelease**, like beta.1 and beta.2. Goes with ha-pipup 2.1.0b3.
+### Added
+- **`width` on a popup** (#101, asked by @vMoff): a fixed width in pixels, padding included. The title and
+  message wrap and the height follows the content; left out, nothing changes. Also on uploaded snapshots
+  (multipart). A full-screen popup ignores it.
+### Fixed
+- **Play, pause and seek no longer go to another app's stopped session** (#95, @Ltek). Without `package=`
+  PiPup took the first session Android listed when nothing played. On a SHIELD, where Plex publishes no
+  session, that was another app's stopped session: play, pause and seek answered 200 and Plex played on.
+  Now a command without `package=` goes to a session that plays, or to a paused session of the app in
+  front (any paused one without usage access), and to none otherwise.
+### Changed
+- **`POST /key` says whether a session took a media key**: `session: true` with `via: session`, and
+  `session: false` with `via: media_key`, where the 200 only means the key was sent.
+- **`POST /media/seek` without a session to seek answers 409** with `session: false` (was 404 "nothing is
+  playing", or a 200 for the wrong session).
+
+## [v1.1.0-beta.2] — 2026-11-25 (second test release: video popups over YouTube / live TV, #97)
+A **prerelease**, like beta.1. Everything from beta.1 (#95), plus #100 by @Zlate87 for #97.
+### Fixed
+- **A video popup over YouTube stayed empty on a MediaTek TV** (#97, #100 by @Zlate87; Sony BRAVIA,
+  Android 10). YouTube held the hardware decoder: PiPup's decoder started and then failed while decoding,
+  and decoder fallback only covers a decoder that fails to start. Automatic mode now switches to the
+  software decoder, on a fresh view, when the hardware decoder fails or produces no first frame (10.5 s
+  while buffering, enough for a full keyframe interval, then 3 s once ready). The software attempt starts
+  with a 500 ms buffer unless `bufferMs` is set.
+- **`softwareDecoder: true` picked the hardware decoder on that Sony**: its Android reported
+  `OMX.google.h264.decoder` as not software-only. Software decoders are now also found by name, and `true`
+  uses only those (the vendor decoder only when there is no software one for the format).
+### Changed
+- Popup windows ask for hardware acceleration explicitly (`FLAG_HARDWARE_ACCELERATED`).
+- An audio error with `muted: false` retries the popup muted; an unrecoverable video error is reported in
+  `/state.lastPopup.mediaError`.
+
+## [v1.1.0-beta.1] — 2026-11-25 (test release for #95: wakeup, the D-pad, closing system dialogs, more media fields)
+A **prerelease**: the app's own updater skips it, and ha-pipup offers it with *Beta versions of the app*.
+Asked for by @Ltek, to control a TV with PiPup alone. Goes with ha-pipup 2.1.0b1.
+### Added
+- **`POST /key?key=wakeup`**: the screen on and the screensaver ended, and nothing else. It does nothing
+  when the screen is already on without a screensaver, because the wake path starts an activity that can
+  pause the app on screen. The answer has `woke`, `screenOn` and `dreaming`; a screen that stays off is for
+  the caller to wake over adb.
+- **The D-pad and OK**: `key=up|down|left|right|ok`, as accessibility global actions. Android offers these
+  from Android 13; they need one of PiPup's accessibility services. Below Android 13 they answer 501.
+- **`key=close_dialogs`**: `ACTION_CLOSE_SYSTEM_DIALOGS`, up to Android 11. From Android 12 only the system
+  may send it (an app gets a SecurityException), so it answers 501 there and adb has to do it.
+- **More media fields** in `/media` and `/state.media`: `subtitle`, `description`, `albumArtist`,
+  `discNumber` and `trackNumber`, as the app gives them, so a controller can find a series, season and
+  episode. A change in them is pushed like a change of title.
+- `/state.control.keys` lists the new names where they work on that device.
 
 ## [v1.0.0] — 2026-11-25 (what plays, seek, click, the app in front, a picture of the screen)
 Everything from the 0.32.0 and 0.33.0 test releases (#83, #88, #89), in one release. There is no 0.32.0
@@ -994,6 +1146,13 @@ outside, plus the endpoint to see them.
 - The first fork releases: `/state` endpoint with popup visibility and screen state, a popup counter,
   the dismiss watchdog (`watchdogCleanups`), and the groundwork the later versions build on.
 
+[v1.1.0-beta.7]: https://github.com/mhoogenbosch/PiPup/releases/tag/v1.1.0-beta.7
+[v1.1.0-beta.6]: https://github.com/mhoogenbosch/PiPup/releases/tag/v1.1.0-beta.6
+[v1.1.0-beta.5]: https://github.com/mhoogenbosch/PiPup/releases/tag/v1.1.0-beta.5
+[v1.1.0-beta.4]: https://github.com/mhoogenbosch/PiPup/releases/tag/v1.1.0-beta.4
+[v1.1.0-beta.3]: https://github.com/mhoogenbosch/PiPup/releases/tag/v1.1.0-beta.3
+[v1.1.0-beta.2]: https://github.com/mhoogenbosch/PiPup/releases/tag/v1.1.0-beta.2
+[v1.1.0-beta.1]: https://github.com/mhoogenbosch/PiPup/releases/tag/v1.1.0-beta.1
 [v1.0.0]: https://github.com/mhoogenbosch/PiPup/releases/tag/v1.0.0
 [v1.0.0-beta.1]: https://github.com/mhoogenbosch/PiPup/releases/tag/v1.0.0-beta.1
 [v0.33.0-beta.1]: https://github.com/mhoogenbosch/PiPup/releases/tag/v0.33.0-beta.1

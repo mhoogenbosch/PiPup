@@ -33,6 +33,7 @@ CLICK_PACKAGES=""
 CLICK_SET=0
 NO_CLICK=0
 GRANT_APPS=0
+GRANT_WATCH_NEXT=0
 SCREEN=0
 SCREEN_TOKEN=""
 NO_SCREEN=0
@@ -62,6 +63,9 @@ Options:
                       also stops the screenshot, unless --screen is given too)
   --apps              give usage access (app >= 1.0.0): /state then says which app
                       is in front, also when nothing plays. Package names only
+  --watch-next        let PiPup read the Watch Next row (app >= 1.1.0-beta.5, needs
+                      --apps too): /media then has the title, episode and poster of
+                      the app in front when it publishes no media session (Plex)
   --screen            switch GET /screen.jpg on (app >= 1.0.0, Android 11+): a
                       picture of the screen for a request that carries the token.
                       Enables the "PiPup control" service and sets a new random
@@ -98,6 +102,7 @@ while [ $# -gt 0 ]; do
         --click)            CLICK_PACKAGES="${2?--click needs a package list}"; CLICK_SET=1; shift 2 ;;
         --no-click)         NO_CLICK=1; shift ;;
         --apps)             GRANT_APPS=1; shift ;;
+        --watch-next)       GRANT_WATCH_NEXT=1; shift ;;
         --screen)           SCREEN=1; shift ;;
         --screen-token)     SCREEN_TOKEN="${2:?--screen-token needs a token}"; SCREEN=1; shift 2 ;;
         --no-screen)        NO_SCREEN=1; shift ;;
@@ -318,6 +323,12 @@ for device in "${DEVICES[@]}"; do
             && log "  · usage access requested (verifying below)" || warn "could not grant GET_USAGE_STATS"
     fi
 
+    # 1.1.0-beta.5 (#95): READ_TV_LISTINGS, for the Watch Next row of other apps.
+    if [ "$GRANT_WATCH_NEXT" -eq 1 ]; then
+        adb -s "$target" shell "pm grant $PACKAGE android.permission.READ_TV_LISTINGS" >/dev/null 2>&1 \
+            && log "  · Watch Next access requested (verifying below)" || warn "could not grant READ_TV_LISTINGS (app older than 1.1.0-beta.5?)"
+    fi
+
     # 1.0.0 (#83): the separate "PiPup control" service and the apps it may press in.
     # The list can only be set like this (adb), never over the LAN.
     # 1.0.0 (#89): the same service takes the picture for GET /screen.jpg.
@@ -412,6 +423,14 @@ for device in "${DEVICES[@]}"; do
                 ok "app in front readable (foreground in /state)"
             else
                 warn "usage access NOT granted (app older than 1.0.0, or this Android refuses it)"
+            fi
+        fi
+
+        if [ "$GRANT_WATCH_NEXT" -eq 1 ]; then
+            if printf '%s' "$state" | grep -q '"tvListings":true'; then
+                ok "Watch Next readable"
+            else
+                warn "Watch Next access NOT granted (app older than 1.1.0-beta.5, or this Android refuses it)"
             fi
         fi
 

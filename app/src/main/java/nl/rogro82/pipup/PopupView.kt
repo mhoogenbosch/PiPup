@@ -104,12 +104,14 @@ sealed class PopupView(context: Context, val popup: PopupProps) : LinearLayout(c
 
     /// Full-bleed layout: the popup keeps only its border inset, so the media frame spans the
     /// whole width with its top corners clipped to the popup's; the text and button rows carry
-    /// the padding instead (the buttons row sets its own when it is built).
+    /// the padding instead (the buttons row sets its own when it is built). With nothing under
+    /// the media (#105) the frame takes all four corners and the popup no gap below it.
     private fun applyFullBleed(frame: FrameLayout, header: LinearLayout, pad: Int, border: Int, radius: Float) {
+        val alone = popup.nothingBelowMedia
         // compact text block under the media, like a TV camera notification: a smaller gap
         // above and below, and no extra font padding between title and message
         val gap = (pad * 2) / 3
-        setPadding(border, border, border, gap)
+        setPadding(border, border, border, if (alone) border else gap)
         frame.setPadding(0, 0, 0, 0)
         header.setPadding(pad, gap, pad, 0)
         header.findViewById<TextView>(R.id.popup_title)?.includeFontPadding = false
@@ -117,8 +119,10 @@ sealed class PopupView(context: Context, val popup: PopupProps) : LinearLayout(c
         val clip = (radius - border).coerceAtLeast(0f)
         frame.outlineProvider = object : android.view.ViewOutlineProvider() {
             override fun getOutline(view: View, outline: android.graphics.Outline) {
-                // extend below the frame so only the top corners are rounded
-                outline.setRoundRect(0, 0, view.width, view.height + clip.toInt(), clip)
+                // extend below the frame so only the top corners are rounded, unless the
+                // frame is the whole popup: then its bottom corners are the popup's too
+                val extend = if (alone) 0 else clip.toInt()
+                outline.setRoundRect(0, 0, view.width, view.height + extend, clip)
             }
         }
         frame.clipToOutline = clip > 0f
@@ -189,6 +193,41 @@ sealed class PopupView(context: Context, val popup: PopupProps) : LinearLayout(c
 
     private var mProgressTicker: Runnable? = null
 
+    // 1.1.0: `{clock}` (see PopupClock). The text views that hold a placeholder, with their
+    // template; the state; and the ticker, which stops itself once it is no longer the current one.
+    private val mClockViews = mutableListOf<Pair<TextView, String>>()
+    var clockState: PopupClock.State? = null
+        private set
+    private var mClockTicker: Runnable? = null
+
+    /// Apply a clock update ([clock] null = leave the shown time as it is). [previous] is the
+    /// state of the view this one replaces in place, so a redraw keeps the clock's rhythm.
+    fun updateClock(clock: PopupProps.Clock?, previous: PopupClock.State? = clockState) {
+        if (clock == null || mClockViews.isEmpty()) return
+        val now = SystemClock.elapsedRealtime()
+        val state = PopupClock.update(previous, clock, now)
+        clockState = state
+        renderClock(state, now)
+        val ticker = object : Runnable {
+            override fun run() {
+                if (mClockTicker !== this) return  // replaced or destroyed
+                val t = SystemClock.elapsedRealtime()
+                renderClock(state, t)
+                PopupClock.nextTickIn(state, t)?.let { postDelayed(this, it) }
+            }
+        }
+        mClockTicker = ticker
+        PopupClock.nextTickIn(state, now)?.let { postDelayed(ticker, it) }
+    }
+
+    private fun renderClock(state: PopupClock.State, now: Long) {
+        val seconds = PopupClock.valueAt(state, now)
+        for ((view, template) in mClockViews) {
+            val text = PopupClock.render(template, seconds)
+            if (view.text.toString() != text) view.text = text
+        }
+    }
+
     open fun create() {
         inflate(context, R.layout.popup,this)
 
@@ -226,6 +265,7 @@ sealed class PopupView(context: Context, val popup: PopupProps) : LinearLayout(c
             textcol.removeView(title)
         } else {
             title.text = popup.title
+            if (popup.clock != null && popup.title.contains(PopupClock.PLACEHOLDER)) mClockViews.add(title to popup.title)
             title.textSize = popup.titleSize
             title.setTextColor(parseColorOrDefault(popup.titleColor, PopupProps.DEFAULT_TITLE_COLOR))
         }
@@ -234,6 +274,7 @@ sealed class PopupView(context: Context, val popup: PopupProps) : LinearLayout(c
             textcol.removeView(message)
         } else {
             message.text = popup.message
+            if (popup.clock != null && popup.message.contains(PopupClock.PLACEHOLDER)) mClockViews.add(message to popup.message)
             message.textSize = popup.messageSize
             message.setTextColor(parseColorOrDefault(popup.messageColor, PopupProps.DEFAULT_MESSAGE_COLOR))
         }
@@ -382,6 +423,7 @@ sealed class PopupView(context: Context, val popup: PopupProps) : LinearLayout(c
 
     open fun destroy() {
         mProgressTicker = null  // the ticker stops itself on its next frame
+        mClockTicker = null     // likewise, on its next second
     }
 
     /// Resting alpha of the popup: `opacity` (0.24.0), else fully opaque.
