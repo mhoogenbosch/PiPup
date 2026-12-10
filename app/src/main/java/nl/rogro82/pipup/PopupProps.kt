@@ -31,6 +31,9 @@ data class PopupProps(
     val borderWidth: Int? = null,         // 0 = no border, also to switch an urgency border off
     val cornerRadius: Float? = null,      // 0 = square corners
     val showProgress: Boolean = false,    // countdown bar for popups with a finite duration
+    // 1.1.0: a running time for `{clock}` in title and message, advanced on the device every second
+    // between updates and never more than maxAhead s past the last reported time (see PopupClock)
+    val clock: Clock? = null,
     val buttons: List<Button> = emptyList(), // DPAD-focusable buttons; pressing one POSTs to callback and dismisses
     val callback: String? = null,         // URL that receives {"popup","button","device"} on a button press
     // 0.18.0: end an active screensaver (DreamService / ambient mode) before showing the popup,
@@ -117,9 +120,11 @@ data class PopupProps(
     /// integration issues a fresh single-use token URL on every show, so comparing it made
     /// every re-send rebuild the view; the button handler reads the callback from the props
     /// on screen, which the update-in-place path replaces. Buttons themselves still count.
+    /// `clock` is left out too (1.1.0): a clock update is applied to the view on screen
+    /// (PopupView.updateClock), so a banner whose only change is its time is not rebuilt.
     fun sameContent(other: PopupProps): Boolean =
-        copy(duration = 0, tts = null, ttsLanguage = null, sound = null, soundVolume = null, bringToFront = false, callback = null) ==
-                other.copy(duration = 0, tts = null, ttsLanguage = null, sound = null, soundVolume = null, bringToFront = false, callback = null)
+        copy(duration = 0, tts = null, ttsLanguage = null, sound = null, soundVolume = null, bringToFront = false, callback = null, clock = null) ==
+                other.copy(duration = 0, tts = null, ttsLanguage = null, sound = null, soundVolume = null, bringToFront = false, callback = null, clock = null)
 
     /// What a newly drawn view plays as it appears (2026-12-07). [previous] is the popup with the
     /// same id that was already on screen when this one redraws it in place, or null when this one
@@ -132,6 +137,16 @@ data class PopupProps(
         else Entrance(animate = false, sound = false, speak = !tts.isNullOrBlank() && tts != previous.tts)
 
     data class Entrance(val animate: Boolean, val sound: Boolean, val speak: Boolean)
+
+    /// 1.1.0: `{clock}` in title/message. [seconds] is the time now, [running] whether it counts on,
+    /// [maxAhead] how many seconds the device may count past [seconds] before the next update
+    /// (0..60, default 6: one 5 s update interval plus a margin). See PopupClock.
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    data class Clock(
+        val seconds: Long = 0,
+        val running: Boolean = false,
+        val maxAhead: Int = PopupClock.DEFAULT_MAX_AHEAD
+    )
 
     @JsonIgnoreProperties(ignoreUnknown = true)
     data class Button(val id: String, val label: String)

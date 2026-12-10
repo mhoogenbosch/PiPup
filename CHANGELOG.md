@@ -9,6 +9,17 @@ full story (English and Dutch) and the APK.
 
 ## [Unreleased]
 
+## [v1.1.0-beta.8] — 2026-12-10 (eighth test release: a clock that ticks on the TV)
+A **prerelease**, like the betas before. Goes with ha-pipup 2.1.0b7, which adds `clock` to `pipup.show`. Also in #104.
+### Added
+- **A clock that ticks on the TV**: `{clock}` in `title` or `message`, with `clock: {seconds, running,
+  maxAhead}`, shows a running time (`m:ss`, `h:mm:ss` from an hour) that the app advances every second
+  between updates. Asked for by Martijn for a treadmill banner updated every 5 s. Reliable by design: the
+  sender says whether it runs (`running: false` stops it at once), the app never counts more than `maxAhead`
+  seconds (default 6) past the last reported time, so it stops by itself when the updates stop, and a
+  slightly late update never makes the shown time step back or skip a second. A clock-only update changes
+  the popup on screen without a redraw.
+
 ## [v1.1.0-beta.7] — 2026-12-08 (seventh test release: a media-only full-bleed popup rounds all four corners)
 A **prerelease**, like the betas before. Goes with ha-pipup 2.1.0b6 (no change needed there). Reported by @MaxiBass (#105).
 ### Fixed
