@@ -9,6 +9,46 @@ full story (English and Dutch) and the APK.
 
 ## [Unreleased]
 
+## [v1.1.0] — 2026-12-10 (control a TV with PiPup alone, Watch Next, popup width, a clock that ticks)
+The stable release of everything tested in beta.1 to beta.8 (below). Goes with ha-pipup 2.1.0. Most of it
+was asked for by @Ltek (#95), with reports and fixes from @Zlate87 (#97, #100), @vMoff (#101), @4hot (#102)
+and @MaxiBass (#105). Nothing to change in your automations: everything new is optional.
+### Added
+- **Control a TV with PiPup alone** (#95): `POST /key?key=wakeup` (screen on, screensaver ended, nothing
+  else), the D-pad and OK (`up|down|left|right|ok`, Android 13 and later, through PiPup's accessibility
+  service) and `close_dialogs` (up to Android 11). `/state.control.keys` lists what works on that device.
+- **More media fields** in `/media` and `/state.media`: `subtitle`, `description`, `albumArtist`,
+  `discNumber` and `trackNumber`, so a controller can find a series, season and episode.
+- **`/media` says why nothing plays**, in `reason`: `no_session`, `no_session_in_front` or `stopped`.
+- **Watch Next** (#95): for an app without a media session (Plex on a TCL or a SHIELD), `/media.watchNext`
+  has the tile that app put on the launcher's *Continue watching* row: title, episode, season, saved
+  position. `GET /media/art?watchNext=true` returns its poster. Needs usage access and `READ_TV_LISTINGS`
+  over adb (`install.sh --watch-next` / `install.ps1 -WatchNext`).
+- **`width` on a popup** (#101): a fixed width in pixels; the height follows the content.
+- **A clock that ticks on the TV**: `{clock}` in `title` or `message` with `clock: {seconds, running,
+  maxAhead}` shows a running time that the app advances every second between updates. It never counts
+  more than `maxAhead` seconds (default 6) past the last reported time, so it stops by itself when the
+  updates stop.
+### Fixed
+- **A popup updated in place no longer blinks or chimes**: the entrance animation and sound play only for
+  a new popup (or with `bringToFront`); `tts` speaks only when its text changed.
+- **A video popup over YouTube or live TV stayed empty on a MediaTek TV** (#97, #100 by @Zlate87): automatic
+  mode now falls back to the software decoder when the hardware decoder fails or shows no first frame.
+  `softwareDecoder: true` also finds software decoders by name.
+- **Play, pause and seek no longer go to another app's stopped session**; `/media` no longer reports an
+  empty session of another app (#95, #102).
+- **A volume level the TV ignores answers 409 `volume_ignored`** instead of ok (#102, some HDMI-CEC boxes);
+  `/state.volume.absolute` says whether levels work.
+- **The app in front could stay on the launcher after a wake**: PiPup now looks back a minute for the
+  "moved to the front" event.
+- **A media-only popup with `mediaFullBleed` rounds all four corners** (#105).
+### Changed
+- `POST /key` says whether a media session took the key (`session`, `via`).
+- `POST /media/seek` without a session to seek answers 409 (was 404, or a 200 for the wrong session).
+- Popup windows ask for hardware acceleration explicitly; an audio error with `muted: false` retries muted;
+  an unrecoverable video error is reported in `/state.lastPopup.mediaError`.
+
+
 ## [v1.1.0-beta.8] — 2026-12-10 (eighth test release: a clock that ticks on the TV)
 A **prerelease**, like the betas before. Goes with ha-pipup 2.1.0b7, which adds `clock` to `pipup.show`. Also in #104.
 ### Added
