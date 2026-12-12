@@ -79,7 +79,9 @@ connection open.
 - **Buttons on the popup** (since 0.3.0) — `buttons: [{id, label}]` renders remote-operable buttons:
   the overlay only becomes focusable when buttons are present (it never steals the remote
   otherwise), **OK** activates (POST `{popup, button, label, device, name}` to the `callback` URL
-  and dismiss), **BACK** dismisses without an action.
+  and dismiss), **BACK** dismisses without an action. Since 1.2.0 `buttonsKeepOpen` (or `keepOpen` per
+  button) leaves the popup and its live feed on screen after a press, and more than three buttons go on
+  several rows (#106).
 - **Countdown bar** (since 0.3.0) — `showProgress: true` runs a bar down over a finite duration. Since 1.0.0
   it runs on the clock, so the TV's animation speed (developer options) no longer shortens it.
 - **A clock that ticks on the TV** (since 1.1.0) — `{clock}` in `title` or `message` with
