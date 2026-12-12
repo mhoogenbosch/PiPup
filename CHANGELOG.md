@@ -9,6 +9,26 @@ full story (English and Dutch) and the APK.
 
 ## [Unreleased]
 
+## [v1.2.0] — 2026-12-12 (buttons that keep the popup open, more than three buttons, press feedback)
+The stable release of beta.1 (below), tested by @adamkosmider on a Philips Google TV (#106). Goes with
+ha-pipup 2.2.0. Nothing to change in your automations: everything new is optional.
+### Added
+- **Buttons that keep the popup open** and **more than three buttons on several rows** (#106): see beta.1.
+- **Press feedback** (#106): a button that keeps the popup open turns green for half a second when you
+  press it, so you can see the press went through while the popup and its live stream stay on screen.
+  A button that closes the popup shows nothing extra: the popup goes away.
+
+## [v1.2.0-beta.1] — 2026-12-12 (test release: buttons that keep the popup open, more than three buttons)
+A **prerelease**. Goes with ha-pipup 2.2.0b1. Asked for by @adamkosmider (#106).
+### Added
+- **Buttons that keep the popup open** (#106): with `buttonsKeepOpen: true` a button press sends its
+  callback and the popup (with its live camera feed) stays on screen, so you can switch on the garden
+  lights, open the garage door and keep watching. A button's own `keepOpen` wins, so a "Close" button
+  with `keepOpen: false` still closes a keep-open popup. BACK and the `duration` close it as before.
+- **More than three buttons on several rows** (#106): up to three share one row as before; more are
+  spread as evenly as possible over as few rows as needed (4 → 2+2, 5 → 3+2, 6 → 3+3), so they are
+  not squeezed into one row. The D-pad moves between the rows. Inline buttons stay on one row.
+
 ## [v1.1.0] — 2026-12-10 (control a TV with PiPup alone, Watch Next, popup width, a clock that ticks)
 The stable release of everything tested in beta.1 to beta.8 (below). Goes with ha-pipup 2.1.0. Most of it
 was asked for by @Ltek (#95), with reports and fixes from @Zlate87 (#97, #100), @vMoff (#101), @4hot (#102)
@@ -1146,6 +1166,10 @@ outside, plus the endpoint to see them.
 - The first fork releases: `/state` endpoint with popup visibility and screen state, a popup counter,
   the dismiss watchdog (`watchdogCleanups`), and the groundwork the later versions build on.
 
+[v1.2.0]: https://github.com/mhoogenbosch/PiPup/releases/tag/v1.2.0
+[v1.2.0-beta.1]: https://github.com/mhoogenbosch/PiPup/releases/tag/v1.2.0-beta.1
+[v1.1.0]: https://github.com/mhoogenbosch/PiPup/releases/tag/v1.1.0
+[v1.1.0-beta.8]: https://github.com/mhoogenbosch/PiPup/releases/tag/v1.1.0-beta.8
 [v1.1.0-beta.7]: https://github.com/mhoogenbosch/PiPup/releases/tag/v1.1.0-beta.7
 [v1.1.0-beta.6]: https://github.com/mhoogenbosch/PiPup/releases/tag/v1.1.0-beta.6
 [v1.1.0-beta.5]: https://github.com/mhoogenbosch/PiPup/releases/tag/v1.1.0-beta.5

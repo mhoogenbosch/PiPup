@@ -1030,7 +1030,10 @@ class PiPupService : Service(), WebServer.Handler {
             }
             // byButton: a confirm-popup dismissed by its own button must keep the
             // pending install alive (the system dialog was just launched).
-            if (shown.id != UPDATE_POPUP_ID) {
+            // 1.2.0 (#106): a keep-open button leaves the popup (and its feed) on screen.
+            // The button as the popup on screen has it now: an update in place reuses the view.
+            val current = shown.buttons.find { it.id == btn.id } ?: btn
+            if (shown.id != UPDATE_POPUP_ID && !shown.keepsOpen(current)) {
                 mHandler.post { removePopup(key, reason = "button", byButton = true) }
             }
         }
