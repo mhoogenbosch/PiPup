@@ -9,6 +9,15 @@ full story (English and Dutch) and the APK.
 
 ## [Unreleased]
 
+## [v1.2.0] — 2026-12-12 (buttons that keep the popup open, more than three buttons, press feedback)
+The stable release of beta.1 (below), tested by @adamkosmider on a Philips Google TV (#106). Goes with
+ha-pipup 2.2.0. Nothing to change in your automations: everything new is optional.
+### Added
+- **Buttons that keep the popup open** and **more than three buttons on several rows** (#106): see beta.1.
+- **Press feedback** (#106): a button that keeps the popup open turns green for half a second when you
+  press it, so you can see the press went through while the popup and its live stream stay on screen.
+  A button that closes the popup shows nothing extra: the popup goes away.
+
 ## [v1.2.0-beta.1] — 2026-12-12 (test release: buttons that keep the popup open, more than three buttons)
 A **prerelease**. Goes with ha-pipup 2.2.0b1. Asked for by @adamkosmider (#106).
 ### Added
@@ -1157,6 +1166,7 @@ outside, plus the endpoint to see them.
 - The first fork releases: `/state` endpoint with popup visibility and screen state, a popup counter,
   the dismiss watchdog (`watchdogCleanups`), and the groundwork the later versions build on.
 
+[v1.2.0]: https://github.com/mhoogenbosch/PiPup/releases/tag/v1.2.0
 [v1.2.0-beta.1]: https://github.com/mhoogenbosch/PiPup/releases/tag/v1.2.0-beta.1
 [v1.1.0]: https://github.com/mhoogenbosch/PiPup/releases/tag/v1.1.0
 [v1.1.0-beta.8]: https://github.com/mhoogenbosch/PiPup/releases/tag/v1.1.0-beta.8

@@ -350,6 +350,7 @@ sealed class PopupView(context: Context, val popup: PopupProps) : LinearLayout(c
             val rows = sizes.map { newRow() }
             val rowOf = sizes.flatMapIndexed { r, n -> List(n) { r } }
             val row = rows.first()
+            val buttonStyle = ButtonStyle.from(popup)
             var firstButton: Button? = null
             popup.buttons.forEachIndexed { index, btn ->
                 val button = Button(context).apply {
@@ -372,8 +373,19 @@ sealed class PopupView(context: Context, val popup: PopupProps) : LinearLayout(c
                         setPadding(36, 16, 36, 16)
                     }
                     stateListAnimator = null   // the platform one would fight our scale
-                    background = buttonBackground(ButtonStyle.from(popup))
-                    setOnClickListener { onButton?.invoke(btn) }
+                    background = buttonBackground(buttonStyle)
+                    // 1.2.0 (#106): a button that keeps the popup open turns green for
+                    // half a second, so the press shows while the popup and its stream stay.
+                    // A button that closes the popup needs no feedback: the popup goes away.
+                    val restore = Runnable { background = buttonBackground(buttonStyle) }
+                    setOnClickListener {
+                        onButton?.invoke(btn)
+                        if (popup.keepsOpen(btn)) {
+                            removeCallbacks(restore)
+                            background = pressedBackground(buttonStyle)
+                            postDelayed(restore, BUTTON_PRESSED_MS)
+                        }
+                    }
                     setOnFocusChangeListener { v, hasFocus ->
                         val s = if (hasFocus) 1.12f else 1f
                         v.animate().scaleX(s).scaleY(s).setDuration(120).start()
@@ -1432,6 +1444,19 @@ video{width:100%;height:100%;object-fit:contain;background:__BG__}</style></head
 
         /// Bright fill shown on the focused popup button. White text stays readable on it.
         val DEFAULT_BUTTON_FOCUS_COLOR = Color.parseColor("#2979FF")
+
+        /// Press feedback for a button that keeps the popup open (1.2.0, #106).
+        val BUTTON_PRESSED_COLOR = Color.parseColor("#2E7D32")
+        const val BUTTON_PRESSED_MS = 500L
+
+        /// The pressed look: the button's own shape, filled green, with the focus outline.
+        fun pressedBackground(style: ButtonStyle = ButtonStyle()): GradientDrawable =
+            GradientDrawable().apply {
+                shape = GradientDrawable.RECTANGLE
+                cornerRadius = style.cornerRadius
+                setColor(BUTTON_PRESSED_COLOR)
+                setStroke(2, style.focusBorderColor)
+            }
 
         /// Live badge fill: a warm amber, readable under white text.
         const val DEFAULT_LIVE_BADGE_COLOR = "#FFA500"
