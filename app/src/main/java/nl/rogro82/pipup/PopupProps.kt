@@ -90,7 +90,11 @@ data class PopupProps(
     // 1.1.0-beta.3 (#101): a fixed popup width in px, padding included; the title and message
     // wrap and the height follows. Media keeps its own size, so give a width at least as wide.
     // null = the width follows the content (classic). Ignored on a full-screen popup.
-    val width: Int? = null
+    val width: Int? = null,
+    // 1.2.0 (#106): a button press sends its callback and leaves the popup open, so one camera
+    // popup can switch several things while the feed keeps running. A button's own `keepOpen`
+    // wins (a "Close" button on a keep-open popup). BACK and the duration still close it.
+    val buttonsKeepOpen: Boolean = false
 ) {
     /// Whole-display window: asked for directly, or implied by a full-screen camera wall.
     val coversScreen: Boolean
@@ -149,7 +153,10 @@ data class PopupProps(
     )
 
     @JsonIgnoreProperties(ignoreUnknown = true)
-    data class Button(val id: String, val label: String)
+    data class Button(val id: String, val label: String, val keepOpen: Boolean? = null)
+
+    /// Whether pressing [button] leaves this popup on screen (#106).
+    fun keepsOpen(button: Button): Boolean = button.keepOpen ?: buttonsKeepOpen
 
     @JsonTypeInfo(
         use = JsonTypeInfo.Id.NAME,
@@ -278,6 +285,15 @@ internal fun parsePosterMode(value: String?): PosterMode? = when (value?.lowerca
 /// 1.1.0-beta.3 (#101): the px width a popup is laid out at, or null to wrap its content.
 /// 0 or less means "not set"; a full-screen popup keeps the whole display. Clamped to what
 /// a TV can show, so a typo does not build a window wider than any screen.
+/// 1.2.0 (#106): how many buttons go on each row. Up to [perRow] stay on one row (classic);
+/// more are spread over as few rows as needed, as evenly as possible, longer rows first
+/// (4 -> 2+2, 5 -> 3+2, 6 -> 3+3), so six buttons don't squeeze into one row.
+internal fun buttonRows(count: Int, perRow: Int = 3): List<Int> {
+    if (count <= 0) return emptyList()
+    val rows = (count + perRow - 1) / perRow
+    return List(rows) { i -> count / rows + if (i < count % rows) 1 else 0 }
+}
+
 internal fun fixedPopupWidth(width: Int?, coversScreen: Boolean): Int? =
     width?.takeIf { it > 0 && !coversScreen }?.coerceIn(MIN_POPUP_WIDTH, MAX_POPUP_WIDTH)
 

@@ -823,6 +823,24 @@ buttons: the overlay only takes input focus when buttons are present, **OK** act
 button — the app POSTs `{"popup", "button", "label", "device", "name"}` to the callback and
 dismisses — and **BACK** dismisses without an action.
 
+Since 1.2.0 (#106) a button can leave the popup open: `"buttonsKeepOpen": true` keeps the popup (and
+its live feed) on screen after a press, so one camera popup can switch the lights and open the gate
+while you keep watching. A button's own `"keepOpen"` wins, e.g. a "Close" button with
+`"keepOpen": false` on a keep-open popup. BACK and the `duration` still close it. Up to three buttons
+share one row; more are spread over several rows (4 → 2+2, 5 → 3+2, 6 → 3+3).
+
+```json
+{
+  "buttonsKeepOpen": true,
+  "buttons": [
+    { "id": "lights", "label": "Garden lights" },
+    { "id": "garage", "label": "Garage door" },
+    { "id": "close", "label": "✕", "keepOpen": false }
+  ],
+  "callback": "http://your-ha:8123/api/webhook/pipup_buttons"
+}
+```
+
 Since 0.7.0 the border can be styled directly, beyond the three urgency presets:
 
 ```json

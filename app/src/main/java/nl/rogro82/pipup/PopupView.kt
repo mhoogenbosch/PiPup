@@ -338,15 +338,20 @@ sealed class PopupView(context: Context, val popup: PopupProps) : LinearLayout(c
             // and the buttons stayed at the classic size). Classic look unchanged.
             val marginScale = popup.buttonSize?.takeIf { it > 0 }?.div(14f) ?: 1f
             fun m(base: Int) = (base * marginScale).toInt().coerceAtLeast(2)
-            val row = LinearLayout(context).apply {
+            fun newRow() = LinearLayout(context).apply {
                 orientation = HORIZONTAL
                 gravity = Gravity.CENTER
                 clipChildren = false
                 clipToPadding = false
                 if (fullBleed) setPadding(pad, 0, pad, 0)
             }
+            // 1.2.0 (#106): more than three buttons go on several rows (inline: always one)
+            val sizes = if (popup.buttonsInline) listOf(popup.buttons.size) else buttonRows(popup.buttons.size)
+            val rows = sizes.map { newRow() }
+            val rowOf = sizes.flatMapIndexed { r, n -> List(n) { r } }
+            val row = rows.first()
             var firstButton: Button? = null
-            popup.buttons.forEach { btn ->
+            popup.buttons.forEachIndexed { index, btn ->
                 val button = Button(context).apply {
                     text = btn.label
                     isFocusable = true
@@ -375,7 +380,7 @@ sealed class PopupView(context: Context, val popup: PopupProps) : LinearLayout(c
                     }
                 }
                 if (firstButton == null) firstButton = button
-                row.addView(button, LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT).apply {
+                rows[rowOf[index]].addView(button, LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT).apply {
                     // 0.19.1: bottom margin was 0, which clipped the buttons' rounded
                     // corners against the popup border (field report with a screenshot).
                     setMargins(m(10), m(10), m(10), m(6))
@@ -387,7 +392,7 @@ sealed class PopupView(context: Context, val popup: PopupProps) : LinearLayout(c
                 row.setPadding(0, 0, 0, 0)
                 header.addView(row, LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT))
             } else {
-                addView(row, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT))
+                rows.forEach { addView(it, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT)) }
             }
             // Give the first button focus once the view is attached, so there is a
             // visible highlight before the user touches the remote.
