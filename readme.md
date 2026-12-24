@@ -22,6 +22,9 @@ what plays and its artwork, seeking, play/pause, the app in front and a picture 
 launching apps, keys, volume and screen on/off. adb is needed once, to grant access; nothing keeps an adb
 connection open.
 
+- **The microphone in a web popup** (since 1.3.0) — a web popup can record, for example a Home
+  Assistant voice, call or broadcast page. Off by default: it needs `RECORD_AUDIO` granted over adb and
+  the page's exact HTTPS origin on a list. See [Microphone in a web popup](#microphone-in-a-web-popup).
 - **The app in front, and a picture of the screen** (since 1.0.0) — `/state.foreground` says which app
   is on screen, also when nothing plays (the launcher, a menu), and `GET /screen.jpg` answers a picture
   of the screen on Android 11+. Both are off until granted over adb, and the picture also takes a token.

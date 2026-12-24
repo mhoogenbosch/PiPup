@@ -9,6 +9,20 @@ full story (English and Dutch) and the APK.
 
 ## [Unreleased]
 
+## [v1.3.0] — 2026-12-24 (the microphone in a web popup; OK on the home screen; D-pad stays on the buttons)
+The stable release of 1.3.0-beta.2, 1.3.0-beta.1 and 1.2.1-beta.1 (below). Works with ha-pipup 2.2.0;
+nothing to change in your automations: the microphone is off until you switch it on.
+### Added
+- **The microphone in a web popup** (#110, by @pergolafabio): see beta.1 and beta.2. Tested by
+  @pergolafabio on a Hikvision DS-KH9XXX indoor panel (Android 10) with a Home Assistant call and
+  broadcast overlay: audio and microphone work with the official APK.
+### Fixed
+- **A short OK press opened the home screen's long-press menu** with an accessibility service on (#109,
+  PR #108 by @4hot): see 1.2.1-beta.1.
+- **The D-pad focus no longer slips into a web or WHEP popup's page** (ha-pipup #72): see 1.2.1-beta.1.
+  Tested on a Fire TV Stick (Fire OS 7): with a live WHEP camera and three buttons, the focus stays on
+  the buttons for every D-pad direction and OK presses the focused button.
+
 ## [v1.3.0-beta.2] — 2026-12-24 (test release: the microphone in a web popup gets audio)
 A **prerelease**. Works with ha-pipup 2.2.0.
 ### Fixed
