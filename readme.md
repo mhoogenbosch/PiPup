@@ -108,6 +108,9 @@ connection open.
   update-in-place never re-animates, and replace/`/cancel` still remove instantly.
 - **Notification sound** (since 0.18.0) — `sound: "default"` plays a built-in chime when a popup is newly
   shown, or give a URL to your own clip; `soundVolume` (0–1). Not replayed on an update-in-place.
+- **Sound without a popup** — `POST /sound?sound=default&soundVolume=0.8` plays the built-in chime
+  without adding, replacing or refreshing any popup. Use `POST /sound?action=stop` to stop it. A custom
+  audio URL can be passed as `sound` just like it can on `/notify`.
 - **Poster** (since 0.17.0) — an optional `poster` (image URL) on `video` and `web` media: a still
   (e.g. a camera snapshot) shown over the stream area the moment the popup appears and faded out on
   the stream's first rendered frame. A live popup never opens as an empty box while the RTSP handshake
