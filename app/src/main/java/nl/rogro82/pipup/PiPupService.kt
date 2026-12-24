@@ -1712,6 +1712,29 @@ class PiPupService : Service(), WebServer.Handler {
         else -> null
     }
 
+    /// POST /sound?sound=default|<uri>[&soundVolume=0..1] plays a sound without touching popups.
+    /// POST /sound?action=stop stops the current notification sound.
+    private fun soundResponse(session: NanoHTTPD.IHTTPSession): NanoHTTPD.Response {
+        val action = param(session, "action")?.lowercase() ?: "play"
+        if (action == "stop") {
+            return if (runOnMainSync { SoundPlayer.stop(this); true } == null) {
+                ServerError("main thread busy")
+            } else OK("sound stopped")
+        }
+        if (action != "play") return InvalidRequest("action must be play or stop")
+
+        val sound = param(session, "sound")?.trim().takeUnless { it.isNullOrEmpty() } ?: "default"
+        if (sound.length > 2048) return InvalidRequest("sound URI too long")
+        val volumeText = param(session, "soundVolume")
+        val volume = volumeText?.toFloatOrNull()
+        if (volumeText != null && (volume == null || volume !in 0f..1f)) {
+            return InvalidRequest("soundVolume must be between 0 and 1")
+        }
+        return if (runOnMainSync { SoundPlayer.play(this, sound, volume); true } == null) {
+            ServerError("main thread busy")
+        } else OK("sound started")
+    }
+
     override fun handleHttpRequest(session: NanoHTTPD.IHTTPSession?): NanoHTTPD.Response {
         return session?.let {
             // The HA integration announces itself on every request (ha-pipup >= 1.18.0) —
@@ -1779,6 +1802,7 @@ class PiPupService : Service(), WebServer.Handler {
                             }
                         }
                         "/settings" -> settingsResponse(session)
+                        "/sound" -> soundResponse(session)
                         "/power" -> powerResponse(session)
                         "/apps" -> appsResponse()
                         "/launch" -> launchResponse(session)

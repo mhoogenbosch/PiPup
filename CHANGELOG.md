@@ -9,6 +9,10 @@ full story (English and Dutch) and the APK.
 
 ## [Unreleased]
 
+### Added
+- **Sound-only playback** via `POST /sound?sound=default&soundVolume=0.8`, with `action=stop` to stop
+  the current sound. This reuses PiPup's notification sound player without showing or redrawing a popup.
+
 ## [v1.3.0] — 2026-12-24 (the microphone in a web popup; OK on the home screen; D-pad stays on the buttons)
 The stable release of 1.3.0-beta.2, 1.3.0-beta.1 and 1.2.1-beta.1 (below). Works with ha-pipup 2.2.0;
 nothing to change in your automations: the microphone is off until you switch it on.
