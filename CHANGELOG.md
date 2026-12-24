@@ -9,6 +9,11 @@ full story (English and Dutch) and the APK.
 
 ## [Unreleased]
 
+### Added
+- **Opt-in WebView microphone capture**: grant `RECORD_AUDIO` over ADB and allowlist exact HTTPS
+  origins through the existing `WRITE_SECURE_SETTINGS`-protected `ControlConfigReceiver`. No origin
+  is allowed by default; see the README's WebView microphone access instructions.
+
 ## [v1.2.0] — 2026-12-12 (buttons that keep the popup open, more than three buttons, press feedback)
 The stable release of beta.1 (below), tested by @adamkosmider on a Philips Google TV (#106). Goes with
 ha-pipup 2.2.0. Nothing to change in your automations: everything new is optional.

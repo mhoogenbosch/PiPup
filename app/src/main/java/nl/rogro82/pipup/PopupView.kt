@@ -1039,6 +1039,20 @@ sealed class PopupView(context: Context, val popup: PopupProps) : LinearLayout(c
                 }
                 // The watcher signals through the document title — no JS bridge needed.
                 webChromeClient = object : android.webkit.WebChromeClient() {
+                    override fun onPermissionRequest(request: android.webkit.PermissionRequest?) {
+                        if (request == null) return
+                        val audioOnly = request.resources.contentEquals(
+                            arrayOf(android.webkit.PermissionRequest.RESOURCE_AUDIO_CAPTURE))
+                        val runtimeGranted = android.content.pm.PackageManager.PERMISSION_GRANTED ==
+                            context.checkSelfPermission(android.Manifest.permission.RECORD_AUDIO)
+                        val originAllowed = WebMicrophonePolicy.allows(context, request.origin)
+                        if (audioOnly && runtimeGranted && originAllowed) {
+                            request.grant(arrayOf(android.webkit.PermissionRequest.RESOURCE_AUDIO_CAPTURE))
+                        } else {
+                            request.deny()
+                        }
+                    }
+
                     override fun onReceivedTitle(view: WebView?, title: String?) {
                         when (title) {
                             "pipup:videofound" -> mVideoElementFound = true

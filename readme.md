@@ -348,6 +348,29 @@ Since 1.0.0, `--apps` gives usage access for [the app in front](#the-app-in-fron
 switches [the picture of the screen](#a-picture-of-the-screen) on with a new token that it prints once
 (`--screen-token <token>` to give your own, `--no-screen` to switch it off).
 
+### WebView microphone access
+
+Web popups can request microphone access for browser features such as a Home Assistant voice
+broadcast page. Access is **off by default**. PiPup only grants an audio-only WebView request when
+Android's `RECORD_AUDIO` permission is granted and the requesting page's exact HTTPS origin has been
+added to the allowlist. Configure it over ADB (the receiver requires `WRITE_SECURE_SETTINGS`, which
+ordinary apps do not have):
+
+```
+adb -s <tv-ip>:5555 shell pm grant nl.rogro82.pipup android.permission.RECORD_AUDIO
+adb -s <tv-ip>:5555 shell am broadcast -f 0x20 -n nl.rogro82.pipup/.ControlConfigReceiver -a nl.rogro82.pipup.SET_WEB_MICROPHONE_ORIGINS --es origins "https://ha.example.com:8123"
+```
+
+Use the Home Assistant origin exactly as the browser sees it, including a non-default port. Only
+HTTPS origins without a path, query or fragment are accepted. To disable WebView microphone access,
+clear the list:
+
+```
+adb -s <tv-ip>:5555 shell am broadcast -f 0x20 -n nl.rogro82.pipup/.ControlConfigReceiver -a nl.rogro82.pipup.SET_WEB_MICROPHONE_ORIGINS --es origins ""
+```
+
+This setting only applies to web popup content and does not change PiPup notification behavior.
+
 Sleeping TVs are **left asleep**: the service is started in the background, which does not touch
 what is on screen. On a TCL Google TV use `--wake`, because its vendor guard freezes a service
 started from the background (see below) — there the app has to come up in the foreground.
