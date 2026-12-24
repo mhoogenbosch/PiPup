@@ -9,6 +9,19 @@ full story (English and Dutch) and the APK.
 
 ## [Unreleased]
 
+## [v1.2.1-beta.1] — 2026-12-24 (test release: OK on the home screen with the accessibility service on, D-pad stays on the buttons)
+A **prerelease**. Works with ha-pipup 2.2.0; nothing to change in your automations.
+### Fixed
+- **A short OK press opened the home screen's long-press menu** while one of PiPup's accessibility
+  services was on (#109, PR #108 by @4hot). Reported on a TCL BeyondTV2 (Android 11) by @helderfmf and
+  on an NVIDIA SHIELD (Android TV 11) by @4hot: instead of starting the focused app, the launcher showed
+  "Open / Move / Remove from favourites". Both services now declare haptic instead of generic feedback,
+  the fix Key Mapper found for the same launcher behaviour. Nothing else about the services changes.
+- **The D-pad focus no longer slips into a web or WHEP popup's page** (ha-pipup #72, reported by @Ltek).
+  In a popup with buttons and web, WHEP or grid media, pressing Up moved the focus from the buttons into
+  the page: no button was highlighted and OK did nothing. With buttons, the page can no longer take the
+  focus. Popups without buttons are not focusable at all, so nothing changes for them.
+
 ## [v1.2.0] — 2026-12-12 (buttons that keep the popup open, more than three buttons, press feedback)
 The stable release of beta.1 (below), tested by @adamkosmider on a Philips Google TV (#106). Goes with
 ha-pipup 2.2.0. Nothing to change in your automations: everything new is optional.
@@ -1166,6 +1179,7 @@ outside, plus the endpoint to see them.
 - The first fork releases: `/state` endpoint with popup visibility and screen state, a popup counter,
   the dismiss watchdog (`watchdogCleanups`), and the groundwork the later versions build on.
 
+[v1.2.1-beta.1]: https://github.com/mhoogenbosch/PiPup/releases/tag/v1.2.1-beta.1
 [v1.2.0]: https://github.com/mhoogenbosch/PiPup/releases/tag/v1.2.0
 [v1.2.0-beta.1]: https://github.com/mhoogenbosch/PiPup/releases/tag/v1.2.0-beta.1
 [v1.1.0]: https://github.com/mhoogenbosch/PiPup/releases/tag/v1.1.0
