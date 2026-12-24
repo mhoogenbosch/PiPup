@@ -17,7 +17,7 @@ object WebMicrophonePolicy {
         val uri = runCatching { Uri.parse(raw) }.getOrNull() ?: return null
         if (!uri.isHierarchical || !uri.isAbsolute || uri.scheme?.lowercase() != "https") return null
         val host = uri.host?.lowercase()?.takeIf { it.isNotBlank() } ?: return null
-        if (uri.userInfo != null || (uri.path.isNotEmpty() && uri.path != "/") ||
+        if (uri.userInfo != null || (!uri.path.isNullOrEmpty() && uri.path != "/") ||
             uri.query != null || uri.fragment != null) return null
         val port = uri.port
         if (port !in -1..65535 || port == 0) return null
