@@ -9,6 +9,16 @@ full story (English and Dutch) and the APK.
 
 ## [Unreleased]
 
+## [v1.3.0-beta.1] — 2026-12-24 (test release: the microphone in a web popup)
+A **prerelease**, on top of 1.2.1-beta.1 (below). Works with ha-pipup 2.2.0. Contributed by
+@pergolafabio (#110).
+### Added
+- **The microphone in a web popup** (#110): a web popup can record, for example a Home Assistant voice
+  broadcast page. Off by default. PiPup only allows an audio-only request when Android's `RECORD_AUDIO`
+  permission is granted over adb and the page's exact HTTPS origin is on a list, set over adb through the
+  existing `WRITE_SECURE_SETTINGS`-protected `ControlConfigReceiver`
+  (`nl.rogro82.pipup.SET_WEB_MICROPHONE_ORIGINS`, `--es origins ""` clears it). See the README.
+
 ## [v1.2.1-beta.1] — 2026-12-24 (test release: OK on the home screen with the accessibility service on, D-pad stays on the buttons)
 A **prerelease**. Works with ha-pipup 2.2.0; nothing to change in your automations.
 ### Fixed
@@ -1179,6 +1189,7 @@ outside, plus the endpoint to see them.
 - The first fork releases: `/state` endpoint with popup visibility and screen state, a popup counter,
   the dismiss watchdog (`watchdogCleanups`), and the groundwork the later versions build on.
 
+[v1.3.0-beta.1]: https://github.com/mhoogenbosch/PiPup/releases/tag/v1.3.0-beta.1
 [v1.2.1-beta.1]: https://github.com/mhoogenbosch/PiPup/releases/tag/v1.2.1-beta.1
 [v1.2.0]: https://github.com/mhoogenbosch/PiPup/releases/tag/v1.2.0
 [v1.2.0-beta.1]: https://github.com/mhoogenbosch/PiPup/releases/tag/v1.2.0-beta.1
