@@ -9,6 +9,13 @@ full story (English and Dutch) and the APK.
 
 ## [Unreleased]
 
+## [v1.3.0-beta.2] — 2026-12-24 (test release: the microphone in a web popup gets audio)
+A **prerelease**. Works with ha-pipup 2.2.0.
+### Fixed
+- **The microphone in a web popup** (#110): PiPup now also asks for `MODIFY_AUDIO_SETTINGS`, which
+  Android's WebView needs next to `RECORD_AUDIO` before a page gets audio. A normal permission: Android
+  grants it at install, and nothing changes for popups that do not record. By @pergolafabio.
+
 ## [v1.3.0-beta.1] — 2026-12-24 (test release: the microphone in a web popup)
 A **prerelease**, on top of 1.2.1-beta.1 (below). Works with ha-pipup 2.2.0. Contributed by
 @pergolafabio (#110).
@@ -1189,6 +1196,7 @@ outside, plus the endpoint to see them.
 - The first fork releases: `/state` endpoint with popup visibility and screen state, a popup counter,
   the dismiss watchdog (`watchdogCleanups`), and the groundwork the later versions build on.
 
+[v1.3.0-beta.2]: https://github.com/mhoogenbosch/PiPup/releases/tag/v1.3.0-beta.2
 [v1.3.0-beta.1]: https://github.com/mhoogenbosch/PiPup/releases/tag/v1.3.0-beta.1
 [v1.2.1-beta.1]: https://github.com/mhoogenbosch/PiPup/releases/tag/v1.2.1-beta.1
 [v1.2.0]: https://github.com/mhoogenbosch/PiPup/releases/tag/v1.2.0
