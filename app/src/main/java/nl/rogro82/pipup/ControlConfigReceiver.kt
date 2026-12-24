@@ -23,6 +23,15 @@ import android.util.Log
 ///
 /// `--es token ""` switches it off; without the extra the state is only reported. The result
 /// is `data="on"`, `"off"` or `"invalid"` (not a valid token, nothing changed); never the token.
+///
+/// WebView microphone capture is opt-in and limited to explicitly listed HTTPS origins:
+///
+///     adb shell pm grant nl.rogro82.pipup android.permission.RECORD_AUDIO
+///     adb shell am broadcast -f 0x20 -n nl.rogro82.pipup/.ControlConfigReceiver \\
+///         -a nl.rogro82.pipup.SET_WEB_MICROPHONE_ORIGINS \\
+///         --es origins "https://ha.example.com:8123"
+///
+/// `--es origins ""` clears the allowlist. Without the extra, the configured list is reported.
 class ControlConfigReceiver : BroadcastReceiver() {
 
     override fun onReceive(context: Context, intent: Intent) {
@@ -40,6 +49,22 @@ class ControlConfigReceiver : BroadcastReceiver() {
                     ScreenShots.enabled(context) -> "on"
                     else -> "off"
                 }
+            }
+            return
+        }
+        if (intent.action == ACTION_SET_WEB_MICROPHONE_ORIGINS) {
+            val configured = if (intent.hasExtra(EXTRA_ORIGINS)) {
+                val given = intent.getStringExtra(EXTRA_ORIGINS)
+                val accepted = WebMicrophonePolicy.set(context, given)
+                val rejected = given.orEmpty().split(',', ';', '\n', '\t', ' ')
+                    .map { it.trim() }.filter { it.isNotEmpty() && WebMicrophonePolicy.normalizeOrigin(it) == null }
+                Log.i(LOG_TAG, "web microphone origins set to $accepted" +
+                    if (rejected.isNotEmpty()) " (ignored invalid HTTPS origins: $rejected)" else "")
+                accepted
+            } else WebMicrophonePolicy.origins(context)
+            if (isOrderedBroadcast) {
+                resultCode = 1
+                resultData = configured.joinToString(",")
             }
             return
         }
@@ -64,5 +89,7 @@ class ControlConfigReceiver : BroadcastReceiver() {
         const val EXTRA_PACKAGES = "packages"
         const val ACTION_SET_SCREEN_TOKEN = "nl.rogro82.pipup.SET_SCREEN_TOKEN"
         const val EXTRA_TOKEN = "token"
+        const val ACTION_SET_WEB_MICROPHONE_ORIGINS = "nl.rogro82.pipup.SET_WEB_MICROPHONE_ORIGINS"
+        const val EXTRA_ORIGINS = "origins"
     }
 }

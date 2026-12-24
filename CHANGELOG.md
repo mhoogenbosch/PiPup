@@ -9,6 +9,50 @@ full story (English and Dutch) and the APK.
 
 ## [Unreleased]
 
+## [v1.3.0] — 2026-12-24 (the microphone in a web popup; OK on the home screen; D-pad stays on the buttons)
+The stable release of 1.3.0-beta.2, 1.3.0-beta.1 and 1.2.1-beta.1 (below). Works with ha-pipup 2.2.0;
+nothing to change in your automations: the microphone is off until you switch it on.
+### Added
+- **The microphone in a web popup** (#110, by @pergolafabio): see beta.1 and beta.2. Tested by
+  @pergolafabio on a Hikvision DS-KH9XXX indoor panel (Android 10) with a Home Assistant call and
+  broadcast overlay: audio and microphone work with the official APK.
+### Fixed
+- **A short OK press opened the home screen's long-press menu** with an accessibility service on (#109,
+  PR #108 by @4hot): see 1.2.1-beta.1.
+- **The D-pad focus no longer slips into a web or WHEP popup's page** (ha-pipup #72): see 1.2.1-beta.1.
+  Tested on a Fire TV Stick (Fire OS 7): with a live WHEP camera and three buttons, the focus stays on
+  the buttons for every D-pad direction and OK presses the focused button.
+
+## [v1.3.0-beta.2] — 2026-12-24 (test release: the microphone in a web popup gets audio)
+A **prerelease**. Works with ha-pipup 2.2.0.
+### Fixed
+- **The microphone in a web popup** (#110): PiPup now also asks for `MODIFY_AUDIO_SETTINGS`, which
+  Android's WebView needs next to `RECORD_AUDIO` before a page gets audio. A normal permission: Android
+  grants it at install, and nothing changes for popups that do not record. By @pergolafabio.
+
+## [v1.3.0-beta.1] — 2026-12-24 (test release: the microphone in a web popup)
+A **prerelease**, on top of 1.2.1-beta.1 (below). Works with ha-pipup 2.2.0. Contributed by
+@pergolafabio (#110).
+### Added
+- **The microphone in a web popup** (#110): a web popup can record, for example a Home Assistant voice
+  broadcast page. Off by default. PiPup only allows an audio-only request when Android's `RECORD_AUDIO`
+  permission is granted over adb and the page's exact HTTPS origin is on a list, set over adb through the
+  existing `WRITE_SECURE_SETTINGS`-protected `ControlConfigReceiver`
+  (`nl.rogro82.pipup.SET_WEB_MICROPHONE_ORIGINS`, `--es origins ""` clears it). See the README.
+
+## [v1.2.1-beta.1] — 2026-12-24 (test release: OK on the home screen with the accessibility service on, D-pad stays on the buttons)
+A **prerelease**. Works with ha-pipup 2.2.0; nothing to change in your automations.
+### Fixed
+- **A short OK press opened the home screen's long-press menu** while one of PiPup's accessibility
+  services was on (#109, PR #108 by @4hot). Reported on a TCL BeyondTV2 (Android 11) by @helderfmf and
+  on an NVIDIA SHIELD (Android TV 11) by @4hot: instead of starting the focused app, the launcher showed
+  "Open / Move / Remove from favourites". Both services now declare haptic instead of generic feedback,
+  the fix Key Mapper found for the same launcher behaviour. Nothing else about the services changes.
+- **The D-pad focus no longer slips into a web or WHEP popup's page** (ha-pipup #72, reported by @Ltek).
+  In a popup with buttons and web, WHEP or grid media, pressing Up moved the focus from the buttons into
+  the page: no button was highlighted and OK did nothing. With buttons, the page can no longer take the
+  focus. Popups without buttons are not focusable at all, so nothing changes for them.
+
 ## [v1.2.0] — 2026-12-12 (buttons that keep the popup open, more than three buttons, press feedback)
 The stable release of beta.1 (below), tested by @adamkosmider on a Philips Google TV (#106). Goes with
 ha-pipup 2.2.0. Nothing to change in your automations: everything new is optional.
@@ -1166,6 +1210,9 @@ outside, plus the endpoint to see them.
 - The first fork releases: `/state` endpoint with popup visibility and screen state, a popup counter,
   the dismiss watchdog (`watchdogCleanups`), and the groundwork the later versions build on.
 
+[v1.3.0-beta.2]: https://github.com/mhoogenbosch/PiPup/releases/tag/v1.3.0-beta.2
+[v1.3.0-beta.1]: https://github.com/mhoogenbosch/PiPup/releases/tag/v1.3.0-beta.1
+[v1.2.1-beta.1]: https://github.com/mhoogenbosch/PiPup/releases/tag/v1.2.1-beta.1
 [v1.2.0]: https://github.com/mhoogenbosch/PiPup/releases/tag/v1.2.0
 [v1.2.0-beta.1]: https://github.com/mhoogenbosch/PiPup/releases/tag/v1.2.0-beta.1
 [v1.1.0]: https://github.com/mhoogenbosch/PiPup/releases/tag/v1.1.0

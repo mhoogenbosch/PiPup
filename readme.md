@@ -22,6 +22,9 @@ what plays and its artwork, seeking, play/pause, the app in front and a picture 
 launching apps, keys, volume and screen on/off. adb is needed once, to grant access; nothing keeps an adb
 connection open.
 
+- **The microphone in a web popup** (since 1.3.0) — a web popup can record, for example a Home
+  Assistant voice, call or broadcast page. Off by default: it needs `RECORD_AUDIO` granted over adb and
+  the page's exact HTTPS origin on a list. See [Microphone in a web popup](#microphone-in-a-web-popup).
 - **The app in front, and a picture of the screen** (since 1.0.0) — `/state.foreground` says which app
   is on screen, also when nothing plays (the launcher, a menu), and `GET /screen.jpg` answers a picture
   of the screen on Android 11+. Both are off until granted over adb, and the picture also takes a token.
@@ -518,6 +521,10 @@ trust boundary the network itself.
   read the token back. The token travels as plain HTTP like everything else here, so someone who can
   listen in on the network segment can pick it up; the picture itself is not encrypted either. Leave it
   off on a TV where that matters. Protected video (Netflix, Prime Video, …) comes out black.
+- With [the microphone in a web popup](#microphone-in-a-web-popup) switched on, anyone on the LAN can
+  open a page from an allowed origin in a popup, and that page can then record. Both the permission and
+  the list of origins are set over adb, so nothing on the LAN can widen them, but list only an origin
+  where every page is yours, such as your own Home Assistant.
 - Since 0.29.0 nothing of PiPup goes into an Android backup or a device-to-device transfer: settings
   include the push webhook URL (anyone holding it can post to it) and the stable device id, which would
   make a new TV show up as the old one. A new or restored TV starts clean and is discovered as a new
@@ -903,6 +910,29 @@ next to the icon, and the `media` image (if any) stays below.
   - Popups without `stack` keep their fixed place and may overlap the stack. `center` never stacks.
   - The stack is not limited to the screen: keep media small when many popups can be up at once.
   - Requested in [#64](https://github.com/mhoogenbosch/PiPup/issues/64).
+
+#### Microphone in a web popup
+
+Web popups can request microphone access for browser features such as a Home Assistant voice
+broadcast page. Access is **off by default**. PiPup only grants an audio-only WebView request when
+Android's `RECORD_AUDIO` permission is granted and the requesting page's exact HTTPS origin has been
+added to the allowlist. Configure it over ADB (the receiver requires `WRITE_SECURE_SETTINGS`, which
+ordinary apps do not have):
+
+```
+adb -s <tv-ip>:5555 shell pm grant nl.rogro82.pipup android.permission.RECORD_AUDIO
+adb -s <tv-ip>:5555 shell am broadcast -f 0x20 -n nl.rogro82.pipup/.ControlConfigReceiver -a nl.rogro82.pipup.SET_WEB_MICROPHONE_ORIGINS --es origins "https://ha.example.com:8123"
+```
+
+Use the Home Assistant origin exactly as the browser sees it, including a non-default port. Only
+HTTPS origins without a path, query or fragment are accepted. To disable WebView microphone access,
+clear the list:
+
+```
+adb -s <tv-ip>:5555 shell am broadcast -f 0x20 -n nl.rogro82.pipup/.ControlConfigReceiver -a nl.rogro82.pipup.SET_WEB_MICROPHONE_ORIGINS --es origins ""
+```
+
+This setting only applies to web popup content and does not change PiPup notification behavior.
 
 #### multipart/form-data (uploaded image file)
 

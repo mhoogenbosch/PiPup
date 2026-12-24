@@ -5,6 +5,8 @@
 
     <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW"/>
     <uses-permission android:name="android.permission.INTERNET"/>
+    <uses-permission android:name="android.permission.RECORD_AUDIO" />
+    <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED"/>
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
@@ -183,6 +185,7 @@
             <intent-filter>
                 <action android:name="nl.rogro82.pipup.SET_CLICK_PACKAGES"/>
                 <action android:name="nl.rogro82.pipup.SET_SCREEN_TOKEN"/>
+                <action android:name="nl.rogro82.pipup.SET_WEB_MICROPHONE_ORIGINS"/>
             </intent-filter>
         </receiver>
 

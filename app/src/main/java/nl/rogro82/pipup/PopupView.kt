@@ -183,6 +183,18 @@ sealed class PopupView(context: Context, val popup: PopupProps) : LinearLayout(c
         }.start()
     }
 
+    /// 1.2.1 (ha-pipup #72): a popup with buttons makes its overlay window focusable, and a
+    /// WebView is focusable by default, so pressing Up moved the D-pad focus from the button
+    /// row into the web page: no button was highlighted any more and OK went to the page.
+    /// With buttons the media views are kept out of the D-pad's reach; without buttons the
+    /// window is not focusable at all, so nothing changes there.
+    protected fun keepOffDpad(view: View) {
+        if (popup.buttons.isEmpty()) return
+        view.isFocusable = false
+        view.isFocusableInTouchMode = false
+        if (view is ViewGroup) view.descendantFocusability = ViewGroup.FOCUS_BLOCK_DESCENDANTS
+    }
+
     protected fun destroyPoster() {
         mPoster?.let { iv ->
             try { Glide.with(context).clear(iv) } catch (_: Throwable) {}
@@ -996,6 +1008,7 @@ sealed class PopupView(context: Context, val popup: PopupProps) : LinearLayout(c
 
             val frame = findViewById<FrameLayout>(R.id.popup_frame)
             val webView = WebView(context).apply {
+                keepOffDpad(this)
                 with(settings) {
                     loadWithOverviewMode = true
                     useWideViewPort = true
@@ -1039,6 +1052,20 @@ sealed class PopupView(context: Context, val popup: PopupProps) : LinearLayout(c
                 }
                 // The watcher signals through the document title — no JS bridge needed.
                 webChromeClient = object : android.webkit.WebChromeClient() {
+                    override fun onPermissionRequest(request: android.webkit.PermissionRequest?) {
+                        if (request == null) return
+                        val audioOnly = request.resources.contentEquals(
+                            arrayOf(android.webkit.PermissionRequest.RESOURCE_AUDIO_CAPTURE))
+                        val runtimeGranted = android.content.pm.PackageManager.PERMISSION_GRANTED ==
+                            context.checkSelfPermission(android.Manifest.permission.RECORD_AUDIO)
+                        val originAllowed = WebMicrophonePolicy.allows(context, request.origin)
+                        if (audioOnly && runtimeGranted && originAllowed) {
+                            request.grant(arrayOf(android.webkit.PermissionRequest.RESOURCE_AUDIO_CAPTURE))
+                        } else {
+                            request.deny()
+                        }
+                    }
+
                     override fun onReceivedTitle(view: WebView?, title: String?) {
                         when (title) {
                             "pipup:videofound" -> mVideoElementFound = true
@@ -1103,6 +1130,7 @@ sealed class PopupView(context: Context, val popup: PopupProps) : LinearLayout(c
 
             val frame = findViewById<FrameLayout>(R.id.popup_frame)
             val webView = WebView(context).apply {
+                keepOffDpad(this)
                 with(settings) {
                     javaScriptEnabled = true
                     mediaPlaybackRequiresUserGesture = false
@@ -1183,6 +1211,7 @@ sealed class PopupView(context: Context, val popup: PopupProps) : LinearLayout(c
             val (w, h) = boxSize()
             val frame = findViewById<FrameLayout>(R.id.popup_frame)
             val webView = WebView(context).apply {
+                keepOffDpad(this)
                 with(settings) {
                     javaScriptEnabled = true
                     mediaPlaybackRequiresUserGesture = false
