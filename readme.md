@@ -932,6 +932,12 @@ clear the list:
 adb -s <tv-ip>:5555 shell am broadcast -f 0x20 -n nl.rogro82.pipup/.ControlConfigReceiver -a nl.rogro82.pipup.SET_WEB_MICROPHONE_ORIGINS --es origins ""
 ```
 
+On Android 11 and later, the first microphone request after the app started shows an invisible screen
+for about half a second: Android only lets an app record from a foreground service that was given the
+`microphone` type while one of its screens was visible, and PiPup's popups are overlay windows, which do
+not count. The type then holds until the app restarts (for example after a reboot). The app that was on
+screen stays there, but it may notice the moment: some players pause when anything comes in front.
+
 This setting only applies to web popup content and does not change PiPup notification behavior.
 
 #### multipart/form-data (uploaded image file)
