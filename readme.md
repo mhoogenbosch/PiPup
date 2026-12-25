@@ -22,6 +22,7 @@ what plays and its artwork, seeking, play/pause, the app in front and a picture 
 launching apps, keys, volume and screen on/off. adb is needed once, to grant access; nothing keeps an adb
 connection open.
 
+- **Return to the Arcane dashboard from the app icon** - Home Assistant saves the latest dashboard target with `POST /home`; tapping PiPup's launcher icon opens that dashboard. The foreground-service notification still opens PiPup status/settings.
 - **The microphone in a web popup** (since 1.3.0) — a web popup can record, for example a Home
   Assistant voice, call or broadcast page. Off by default: it needs `RECORD_AUDIO` granted over adb and
   the page's exact HTTPS origin on a list. See [Microphone in a web popup](#microphone-in-a-web-popup).
