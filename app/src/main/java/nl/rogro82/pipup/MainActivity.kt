@@ -45,6 +45,8 @@ class MainActivity : Activity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        if (openArcaneHomeFromLauncher(intent)) return
+
         setContentView(R.layout.activity_main)
 
         // start service in foreground
@@ -81,9 +83,26 @@ class MainActivity : Activity() {
         handleConfirmInstall(intent)
     }
 
+    /// Normal launcher taps reopen the last Arcane dashboard. The service notification
+    /// opens the status screen with ACTION_OPEN_SETTINGS instead.
+    private fun openArcaneHomeFromLauncher(source: Intent?): Boolean {
+        if (source?.action == PiPupService.ACTION_OPEN_SETTINGS ||
+            source?.action == PiPupService.ACTION_CONFIRM_INSTALL) return false
+        val home = PiPupService.arcaneHomeUrl(this)
+        if (home.isNullOrBlank() || Permissions.granted(this, Permissions.KEY_OVERLAY) != true) return false
+
+        val serviceIntent = Intent(this, PiPupService::class.java).setAction(PiPupService.ACTION_SHOW_ARCANE_HOME)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) startForegroundService(serviceIntent)
+        else startService(serviceIntent)
+        moveTaskToBack(true)
+        finish()
+        return true
+    }
+
     override fun onNewIntent(intent: Intent?) {
         super.onNewIntent(intent)
         setIntent(intent)
+        if (openArcaneHomeFromLauncher(intent)) return
         handleConfirmInstall(intent)
     }
 
@@ -138,6 +157,14 @@ class MainActivity : Activity() {
         super.onPause()
         Permissions.onActivityPaused()
         mHandler.removeCallbacks(mRefresh)
+    }
+
+    override fun onStop() {
+        super.onStop()
+        // Do not leave the status Activity in PiPup's task underneath Android Home.
+        // On some vendor launchers the app icon only brings that existing task forward,
+        // without delivering the launch intent again.
+        if (!mConfirmOnly && !isChangingConfigurations) finish()
     }
 
     /// Permission panel: the one class of failure that looks like success from the

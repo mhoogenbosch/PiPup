@@ -212,7 +212,7 @@ class PiPupService : Service(), WebServer.Handler {
 
             val pendingIntent = PendingIntent.getActivity(
                 this, 0,
-                Intent(this, MainActivity::class.java), pendingIntentFlags
+                Intent(this, MainActivity::class.java).setAction(ACTION_OPEN_SETTINGS), pendingIntentFlags
             )
 
             val notification = NotificationCompat.Builder(this, "service_channel")
@@ -473,6 +473,9 @@ class PiPupService : Service(), WebServer.Handler {
                 Log.e(LOG_TAG, "Port $SERVER_PORT not bound yet; the watchdog retries every ${WATCHDOG_INTERVAL_MS / 1000} s")
             }
         }
+        if (intent?.action == ACTION_SHOW_ARCANE_HOME && !showArcaneHome()) {
+            Log.w(LOG_TAG, "Launcher requested Arcane dashboard, but no saved dashboard URL could be shown")
+        }
         return START_STICKY
     }
 
@@ -683,6 +686,53 @@ class PiPupService : Service(), WebServer.Handler {
         )
     }
 
+    /// Persist the dashboard URL and viewport for the PiPup launcher shortcut.
+    private fun homeResponse(session: NanoHTTPD.IHTTPSession): NanoHTTPD.Response {
+        if (session.method == NanoHTTPD.Method.POST) {
+            val url = session.parameters["url"]?.firstOrNull()
+                ?: return InvalidRequest("url is required")
+            if (url.isNotEmpty()) {
+                val uri = runCatching { android.net.Uri.parse(url) }.getOrNull()
+                if (url.length > 4096 || uri?.scheme !in setOf("http", "https") || uri?.host.isNullOrBlank()) {
+                    return InvalidRequest("url must be a valid http(s) URL")
+                }
+            }
+            val widthText = session.parameters["width"]?.firstOrNull()
+            val heightText = session.parameters["height"]?.firstOrNull()
+            val width = widthText?.toIntOrNull() ?: if (widthText == null) 1280 else 0
+            val height = heightText?.toIntOrNull() ?: if (heightText == null) 720 else 0
+            if (width !in 320..3840 || height !in 240..2160) {
+                return InvalidRequest("width or height is out of range")
+            }
+            prefs().edit()
+                .putString(PREF_ARCANE_HOME_URL, url.ifEmpty { null })
+                .putInt(PREF_ARCANE_HOME_WIDTH, width)
+                .putInt(PREF_ARCANE_HOME_HEIGHT, height)
+                .apply()
+        }
+        return jsonResponse(NanoHTTPD.Response.Status.OK, mapOf(
+            "configured" to !prefs().getString(PREF_ARCANE_HOME_URL, null).isNullOrBlank()
+        ))
+    }
+
+    /// Reopen Arcane's saved dashboard without showing PiPup's status Activity.
+    private fun showArcaneHome(): Boolean {
+        val url = prefs().getString(PREF_ARCANE_HOME_URL, null)?.takeIf { it.isNotBlank() } ?: return false
+        return createPopup(PopupProps(
+            id = "arcane_screen",
+            duration = 0,
+            backgroundColor = "#FF080C24",
+            media = PopupProps.Media.Web(
+                uri = url,
+                width = prefs().getInt(PREF_ARCANE_HOME_WIDTH, 1280),
+                height = prefs().getInt(PREF_ARCANE_HOME_HEIGHT, 720)
+            ),
+            borderWidth = 0,
+            padding = 0,
+            fullscreen = true,
+            bringToFront = true
+        ))
+    }
     /// "Update to vX is being installed" - the visible feedback that pressing Install
     /// used to lack: on Android 12+ the whole install is silent and over in seconds,
     /// so nothing on the TV acknowledged the request at all.
@@ -1725,6 +1775,7 @@ class PiPupService : Service(), WebServer.Handler {
                         "/state" -> stateResponse()
                         "/permissions/diagnose" -> diagnoseResponse()
                         "/settings" -> settingsResponse(session)
+                        "/home" -> homeResponse(session)
                         "/apps" -> appsResponse()
                         "/volume" -> jsonResponse(NanoHTTPD.Response.Status.OK, TvControl.volumeState(this))
                         "/media" -> mediaResponse()
@@ -1779,6 +1830,7 @@ class PiPupService : Service(), WebServer.Handler {
                             }
                         }
                         "/settings" -> settingsResponse(session)
+                        "/home" -> homeResponse(session)
                         "/power" -> powerResponse(session)
                         "/apps" -> appsResponse()
                         "/launch" -> launchResponse(session)
@@ -1993,6 +2045,18 @@ class PiPupService : Service(), WebServer.Handler {
         const val SERVER_PORT = 7979
         const val NSD_SERVICE_TYPE = "_pipup._tcp."
         const val PREFS_NAME = "pipup"
+        fun arcaneHomeUrl(context: Context): String? {
+            val appContext = context.applicationContext
+            val prefsContext = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N)
+                appContext.createDeviceProtectedStorageContext() else appContext
+            return prefsContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+                .getString(PREF_ARCANE_HOME_URL, null)
+        }
+        const val PREF_ARCANE_HOME_URL = "arcane_home_url"
+        const val PREF_ARCANE_HOME_WIDTH = "arcane_home_width"
+        const val PREF_ARCANE_HOME_HEIGHT = "arcane_home_height"
+        const val ACTION_OPEN_SETTINGS = "nl.rogro82.pipup.action.OPEN_SETTINGS"
+        const val ACTION_SHOW_ARCANE_HOME = "nl.rogro82.pipup.action.SHOW_ARCANE_HOME"
         const val PREF_DEVICE_ID = "device_id"
         const val PREF_UPDATE_ANNOUNCED = "update_announced"
         const val PREF_UPDATE_CHECKS = "update_checks"

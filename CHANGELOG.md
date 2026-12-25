@@ -9,6 +9,9 @@ full story (English and Dutch) and the APK.
 
 ## [Unreleased]
 
+### Added
+- **Return to an Arcane dashboard from the launcher**: Home Assistant can save its current dashboard URL with `POST /home`; tapping PiPup's launcher icon reopens that dashboard as a full-screen overlay. The foreground-service notification and explicit `OPEN_SETTINGS` action still open PiPup's status/permission screen.
+
 ## [v1.3.0] — 2026-12-24 (the microphone in a web popup; OK on the home screen; D-pad stays on the buttons)
 The stable release of 1.3.0-beta.2, 1.3.0-beta.1 and 1.2.1-beta.1 (below). Works with ha-pipup 2.2.0;
 nothing to change in your automations: the microphone is off until you switch it on.
