@@ -225,11 +225,24 @@ class PiPupService : Service(), WebServer.Handler {
                 .setOngoing(true)
                 .build()
 
-            val serviceType = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
-                ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE
-            } else 0
-
-            ServiceCompat.startForeground(this, ONGOING_NOTIFICATION_ID, notification, serviceType)
+            // #114: the microphone type for a web popup on Android 11+, see MicForeground.
+            val microphone = MicForeground.wanted && MicForeground.needed() &&
+                android.content.pm.PackageManager.PERMISSION_GRANTED ==
+                checkSelfPermission(android.Manifest.permission.RECORD_AUDIO)
+            try {
+                ServiceCompat.startForeground(this, ONGOING_NOTIFICATION_ID, notification,
+                    MicForeground.serviceType(Build.VERSION.SDK_INT, microphone))
+                MicForeground.active = microphone
+            } catch (ex: Throwable) {
+                if (!microphone) throw ex
+                // Refused (not started while visible, or RECORD_AUDIO revoked): stay in the
+                // foreground without it; the next microphone request tries again.
+                Log.w(LOG_TAG, "startForeground with the microphone type refused: ${ex.message}")
+                MicForeground.wanted = false
+                MicForeground.active = false
+                ServiceCompat.startForeground(this, ONGOING_NOTIFICATION_ID, notification,
+                    MicForeground.serviceType(Build.VERSION.SDK_INT, false))
+            }
         } catch (ex: Throwable) {
             // Never let this throw out of onCreate/onStartCommand: a failure here
             // would take the whole service down, which is worse than running
@@ -459,7 +472,10 @@ class PiPupService : Service(), WebServer.Handler {
         // Answer every startForegroundService() — see enterForeground(). onCreate
         // does not run for an already-running service, so doing this only there
         // made each extra start request crash the process.
+        val micRequest = intent?.action == ACTION_MIC_FOREGROUND
+        if (micRequest) MicForeground.wanted = true
         enterForeground()
+        if (micRequest) MicForeground.flush()
 
         // A restart after a kill (START_STICKY, or the boot/connectivity Receiver)
         // arrives here with the web server gone; bring it back rather than sitting
@@ -2004,6 +2020,7 @@ class PiPupService : Service(), WebServer.Handler {
         const val CONFIRM_POPUP_ID = "pipup-update-confirm"
         /// MainActivity intent action: launch the pending install confirmation (0.26.1).
         const val ACTION_CONFIRM_INSTALL = "nl.rogro82.pipup.action.CONFIRM_INSTALL"
+        const val ACTION_MIC_FOREGROUND = "nl.rogro82.pipup.action.MIC_FOREGROUND"
         const val PREF_LAST_RUN_VERSION = "last_run_version"
         // First check shortly after boot (network is usually up by then), then twice a day.
         // GitHub's anonymous API allows 60 requests/hour per IP; this is nowhere near it.
