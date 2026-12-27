@@ -9,6 +9,27 @@ full story (English and Dutch) and the APK.
 
 ## [Unreleased]
 
+## [v1.3.1] — 2026-12-27 (the microphone in a web popup on Android 11 and later)
+The stable release of 1.3.1-beta.1 (below). Works with ha-pipup 2.2.0; nothing to change in your
+automations.
+### Fixed
+- **The microphone in a web popup on Android 11 and later** (#114): see beta.1. Tested by @rdgilmour on
+  an NVIDIA SHIELD (2017, Android 11): the "recording not allowed" refusals are gone and the page's
+  `getUserMedia` succeeds. On that SHIELD the stream stays silent, because its only microphone is in the
+  remote and that reaches Google voice search, not other apps; the README now says so.
+
+## [v1.3.1-beta.1] — 2026-12-25 (test release: the microphone in a web popup on Android 11 and later)
+A **prerelease**. Works with ha-pipup 2.2.0; nothing to change in your automations.
+### Fixed
+- **The microphone in a web popup was refused on Android 11 and later** (#114, reported by @rdgilmour on
+  an NVIDIA SHIELD): the page got `NotReadableError` and Android logged "recording not allowed", even with
+  `RECORD_AUDIO` granted. Since Android 11 an app may only record while it is visible, or from a foreground
+  service of type `microphone` that was started while it was visible; PiPup's service starts at boot and
+  its popups are overlay windows, which do not count. Before the first microphone grant PiPup now shows an
+  invisible screen for a moment and adds the `microphone` type to its service while it is up; that holds
+  until the service restarts. 1.3.0 was tested on Android 10, which has no such rule. Popups that do not
+  record do not change.
+
 ## [v1.3.0] — 2026-12-24 (the microphone in a web popup; OK on the home screen; D-pad stays on the buttons)
 The stable release of 1.3.0-beta.2, 1.3.0-beta.1 and 1.2.1-beta.1 (below). Works with ha-pipup 2.2.0;
 nothing to change in your automations: the microphone is off until you switch it on.

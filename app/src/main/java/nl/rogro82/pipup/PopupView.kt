@@ -1060,7 +1060,10 @@ sealed class PopupView(context: Context, val popup: PopupProps) : LinearLayout(c
                             context.checkSelfPermission(android.Manifest.permission.RECORD_AUDIO)
                         val originAllowed = WebMicrophonePolicy.allows(context, request.origin)
                         if (audioOnly && runtimeGranted && originAllowed) {
-                            request.grant(arrayOf(android.webkit.PermissionRequest.RESOURCE_AUDIO_CAPTURE))
+                            // #114: on Android 11+ the service first needs the microphone type.
+                            MicForeground.ensure(context) {
+                                request.grant(arrayOf(android.webkit.PermissionRequest.RESOURCE_AUDIO_CAPTURE))
+                            }
                         } else {
                             request.deny()
                         }
