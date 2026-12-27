@@ -145,6 +145,7 @@ class PiPupService : Service(), WebServer.Handler {
         }
 
         loadSettings()
+        LauncherPopup.syncSettingsEntry(this)
         // 0.32.0-beta.4 (ha-pipup #60): read the decoder list now, off the main thread, so
         // no video popup has to wait for it there
         DecoderChoice.prime()
@@ -489,6 +490,7 @@ class PiPupService : Service(), WebServer.Handler {
                 Log.e(LOG_TAG, "Port $SERVER_PORT not bound yet; the watchdog retries every ${WATCHDOG_INTERVAL_MS / 1000} s")
             }
         }
+        if (intent?.action == ACTION_SHOW_LAUNCHER) showLauncherPopup()
         return START_STICKY
     }
 
@@ -1751,6 +1753,71 @@ class PiPupService : Service(), WebServer.Handler {
         } else OK("sound started")
     }
 
+    /// The JSON body of /notify and /launcher, capped at MAX_JSON_BODY_BYTES.
+    private fun readJsonBody(session: NanoHTTPD.IHTTPSession): ByteArray {
+        // read the body by Content-Length when present, else
+        // fall back to draining the stream (chunked transfer /
+        // clients that omit the header would otherwise parse as empty)
+
+        // Cap the body BEFORE allocating: this port is open to
+        // the whole LAN, and `ByteArray(contentLength)` with an
+        // attacker-chosen length is an OOM crash in one request.
+        // 256 KB fits any real popup many times over.
+        val declaredLength = session.headers["content-length"]?.toIntOrNull()
+        if (declaredLength != null && declaredLength > MAX_JSON_BODY_BYTES) {
+            throw Exception("body too large ($declaredLength bytes, max $MAX_JSON_BODY_BYTES)")
+        }
+        return if (declaredLength != null && declaredLength >= 0) {
+            val buf = ByteArray(declaredLength)
+            var read = 0
+            while (read < declaredLength) {
+                val res = session.inputStream.read(buf, read, declaredLength - read)
+                if (res < 0) break
+                read += res
+            }
+            buf
+        } else {
+            // chunked/no header: drain with the same ceiling
+            val out = java.io.ByteArrayOutputStream()
+            val buf = ByteArray(8192)
+            while (true) {
+                val res = session.inputStream.read(buf)
+                if (res < 0) break
+                out.write(buf, 0, res)
+                if (out.size() > MAX_JSON_BODY_BYTES) {
+                    throw Exception("body too large (max $MAX_JSON_BODY_BYTES)")
+                }
+            }
+            out.toByteArray()
+        }
+    }
+
+    /// The start popup (1.4.0, #115). POST saves one (same JSON as /notify) without showing it,
+    /// DELETE forgets it, GET tells whether there is one. The answer never holds the popup
+    /// itself: its URLs can carry a camera password or a callback token.
+    private fun launcherResponse(session: NanoHTTPD.IHTTPSession): NanoHTTPD.Response {
+        when (session.method) {
+            NanoHTTPD.Method.POST -> try {
+                val contentType = session.headers["content-type"] ?: APPLICATION_JSON
+                if (!contentType.startsWith(APPLICATION_JSON)) throw Exception("invalid content-type")
+                LauncherPopup.save(this, readJsonBody(session))
+            } catch (ex: Throwable) {
+                Log.e(LOG_TAG, "start popup refused: ${ex.message}")
+                return InvalidRequest(ex.message)
+            }
+            NanoHTTPD.Method.DELETE -> LauncherPopup.clear(this)
+            else -> Unit
+        }
+        val saved = LauncherPopup.load(this)
+        return jsonResponse(NanoHTTPD.Response.Status.OK, mapOf("configured" to (saved != null), "id" to saved?.id))
+    }
+
+    private fun showLauncherPopup() {
+        val popup = LauncherPopup.load(this)
+        // the status screen instead of nothing at all, when the popup cannot be shown
+        if (popup == null || !createPopup(popup)) Permissions.launchApp(this)
+    }
+
     override fun handleHttpRequest(session: NanoHTTPD.IHTTPSession?): NanoHTTPD.Response {
         return session?.let {
             // The HA integration announces itself on every request (ha-pipup >= 1.18.0) —
@@ -1764,6 +1831,7 @@ class PiPupService : Service(), WebServer.Handler {
                         "/state" -> stateResponse()
                         "/permissions/diagnose" -> diagnoseResponse()
                         "/settings" -> settingsResponse(session)
+                        "/launcher" -> launcherResponse(session)
                         "/apps" -> appsResponse()
                         "/volume" -> jsonResponse(NanoHTTPD.Response.Status.OK, TvControl.volumeState(this))
                         "/media" -> mediaResponse()
@@ -1819,6 +1887,7 @@ class PiPupService : Service(), WebServer.Handler {
                         }
                         "/settings" -> settingsResponse(session)
                         "/sound" -> soundResponse(session)
+                        "/launcher" -> launcherResponse(session)
                         "/power" -> powerResponse(session)
                         "/apps" -> appsResponse()
                         "/launch" -> launchResponse(session)
@@ -1852,42 +1921,7 @@ class PiPupService : Service(), WebServer.Handler {
                                 val popup = when {
                                     contentType.startsWith(APPLICATION_JSON) -> {
 
-                                        // read the body by Content-Length when present, else
-                                        // fall back to draining the stream (chunked transfer /
-                                        // clients that omit the header would otherwise parse as empty)
-
-                                        // Cap the body BEFORE allocating: this port is open to
-                                        // the whole LAN, and `ByteArray(contentLength)` with an
-                                        // attacker-chosen length is an OOM crash in one request.
-                                        // 256 KB fits any real popup many times over.
-                                        val declaredLength = session.headers["content-length"]?.toIntOrNull()
-                                        if (declaredLength != null && declaredLength > MAX_JSON_BODY_BYTES) {
-                                            throw Exception("body too large ($declaredLength bytes, max $MAX_JSON_BODY_BYTES)")
-                                        }
-                                        val content = if (declaredLength != null && declaredLength >= 0) {
-                                            val buf = ByteArray(declaredLength)
-                                            var read = 0
-                                            while (read < declaredLength) {
-                                                val res = session.inputStream.read(buf, read, declaredLength - read)
-                                                if (res < 0) break
-                                                read += res
-                                            }
-                                            buf
-                                        } else {
-                                            // chunked/no header: drain with the same ceiling
-                                            val out = java.io.ByteArrayOutputStream()
-                                            val buf = ByteArray(8192)
-                                            while (true) {
-                                                val res = session.inputStream.read(buf)
-                                                if (res < 0) break
-                                                out.write(buf, 0, res)
-                                                if (out.size() > MAX_JSON_BODY_BYTES) {
-                                                    throw Exception("body too large (max $MAX_JSON_BODY_BYTES)")
-                                                }
-                                            }
-                                            out.toByteArray()
-                                        }
-
+                                        val content = readJsonBody(session)
                                         Json.readValue(content, PopupProps::class.java)
                                             ?: throw Exception("failed to parse input")
 
@@ -2023,6 +2057,10 @@ class PiPupService : Service(), WebServer.Handler {
                         else -> InvalidRequest("unknown uri: ${session.uri}")
                     }
                 }
+                NanoHTTPD.Method.DELETE -> when (session.uri) {
+                    "/launcher" -> launcherResponse(session)
+                    else -> InvalidRequest("unknown uri: ${session.uri}")
+                }
                 else -> InvalidRequest("invalid method")
             }
         } ?: InvalidRequest()
@@ -2045,6 +2083,8 @@ class PiPupService : Service(), WebServer.Handler {
         /// MainActivity intent action: launch the pending install confirmation (0.26.1).
         const val ACTION_CONFIRM_INSTALL = "nl.rogro82.pipup.action.CONFIRM_INSTALL"
         const val ACTION_MIC_FOREGROUND = "nl.rogro82.pipup.action.MIC_FOREGROUND"
+        /// MainActivity asks for the start popup after a tap on the icon (1.4.0, #115).
+        const val ACTION_SHOW_LAUNCHER = "nl.rogro82.pipup.action.SHOW_LAUNCHER"
         const val PREF_LAST_RUN_VERSION = "last_run_version"
         // First check shortly after boot (network is usually up by then), then twice a day.
         // GitHub's anonymous API allows 60 requests/hour per IP; this is nowhere near it.
