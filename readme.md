@@ -938,6 +938,10 @@ for about half a second: Android only lets an app record from a foreground servi
 not count. The type then holds until the app restarts (for example after a reboot). The app that was on
 screen stays there, but it may notice the moment: some players pause when anything comes in front.
 
+The page records from the device's own audio input. A microphone in the remote control is often not
+one: on an NVIDIA SHIELD (2017) the remote's microphone only reaches Google voice search, so the page
+gets a silent stream there (#114). A USB microphone may help on such devices.
+
 This setting only applies to web popup content and does not change PiPup notification behavior.
 
 #### multipart/form-data (uploaded image file)

@@ -9,6 +9,15 @@ full story (English and Dutch) and the APK.
 
 ## [Unreleased]
 
+## [v1.3.1] — 2026-12-27 (the microphone in a web popup on Android 11 and later)
+The stable release of 1.3.1-beta.1 (below). Works with ha-pipup 2.2.0; nothing to change in your
+automations.
+### Fixed
+- **The microphone in a web popup on Android 11 and later** (#114): see beta.1. Tested by @rdgilmour on
+  an NVIDIA SHIELD (2017, Android 11): the "recording not allowed" refusals are gone and the page's
+  `getUserMedia` succeeds. On that SHIELD the stream stays silent, because its only microphone is in the
+  remote and that reaches Google voice search, not other apps; the README now says so.
+
 ## [v1.3.1-beta.1] — 2026-12-25 (test release: the microphone in a web popup on Android 11 and later)
 A **prerelease**. Works with ha-pipup 2.2.0; nothing to change in your automations.
 ### Fixed
