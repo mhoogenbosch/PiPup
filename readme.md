@@ -106,9 +106,11 @@ connection open.
 - **Entrance/exit animations** (since 0.19.0) — `animation: fade | slide_left | slide_right | slide_top |
   slide_bottom`, played when the popup is built and again (reversed) when it expires naturally. An
   update-in-place never re-animates, and replace/`/cancel` still remove instantly.
+- **Start popup** (since 1.4.0) — `POST /launcher` saves one popup that a tap on PiPup's icon shows instead
+  of the status screen. See [Start popup](#start-popup).
 - **Notification sound** (since 0.18.0) — `sound: "default"` plays a built-in chime when a popup is newly
   shown, or give a URL to your own clip; `soundVolume` (0–1). Not replayed on an update-in-place.
-- **Sound without a popup** — `POST /sound?sound=default&soundVolume=0.8` plays the built-in chime
+- **Sound without a popup** (since 1.4.0) — `POST /sound?sound=default&soundVolume=0.8` plays the built-in chime
   without adding, replacing or refreshing any popup. Use `POST /sound?action=stop` to stop it. A custom
   audio URL can be passed as `sound` just like it can on `/notify`.
 - **Poster** (since 0.17.0) — an optional `poster` (image URL) on `video` and `web` media: a still
@@ -524,6 +526,10 @@ trust boundary the network itself.
   read the token back. The token travels as plain HTTP like everything else here, so someone who can
   listen in on the network segment can pick it up; the picture itself is not encrypted either. Leave it
   off on a TV where that matters. Protected video (Netflix, Prime Video, …) comes out black.
+- Since 1.4.0 `/launcher` is on the same port: anyone on the LAN can save or remove the
+  [start popup](#start-popup), and it stays after a reboot. It is what `/notify` can show already, but it
+  waits behind the icon. The saved popup, including any password in its URLs, is kept in the app's private
+  storage and is never sent back.
 - With [the microphone in a web popup](#microphone-in-a-web-popup) switched on, anyone on the LAN can
   open a page from an allowed origin in a popup, and that page can then record. Both the permission and
   the list of origins are set over adb, so nothing on the LAN can widen them, but list only an origin
@@ -1026,6 +1032,36 @@ When nothing matches, the call is a no-op (HTTP 200 with an explanatory message)
 > Now it only removes a popup sent *without* an id. A client that shows popups with an `id` and cancels
 > without one leaves them up — with `duration: 0` for good — and still gets `200`. Cancel with the same
 > `id`, or with `?all=true`.
+
+### Start popup
+
+| Property      | Value                                   |
+| ------------- | --------------------------------------- |
+| Path:         | /launcher                               |
+| Method:       | POST (save), DELETE (forget), GET (ask) |
+
+Since 1.4.0. Save one popup and a tap on PiPup's icon shows it instead of the status screen, for example
+to bring back a dashboard after you left it for another app:
+
+```
+curl -X POST http://<tv-ip>:7979/launcher -H "Content-Type: application/json" -d '{
+  "id": "dashboard", "duration": 0, "fullscreen": true, "padding": 0, "borderWidth": 0,
+  "media": {"web": {"uri": "https://ha.example.com/my-dashboard", "width": 1280, "height": 720}}
+}'
+curl -X DELETE http://<tv-ip>:7979/launcher
+```
+
+- The body is the same JSON as `/notify` (no `multipart/form-data`). Saving it shows nothing; it survives a
+  reboot and an app update. Post again to replace it.
+- `duration` works as on `/notify`: `0` keeps it up until `/cancel`. Without an `id` it gets `launcher`.
+- **On a TV with a remote, give it a button** (`"buttons": [{"id": "close", "label": "Close"}]`) or a
+  `duration`: BACK only closes a popup that has buttons, so a full-screen popup without one covers the TV
+  until something sends `/cancel`.
+- While a start popup is saved, a second icon **PiPup settings** opens the status screen, and so does the
+  service notification. Some home screens take a moment to show the new icon.
+- Without the overlay permission the icon opens the status screen, which shows how to grant it.
+- Every answer is only `{"configured": true, "id": "dashboard"}`: the popup itself is not read back, because
+  its URLs can hold a password.
 
 ### Screen on/off
 

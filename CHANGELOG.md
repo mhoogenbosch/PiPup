@@ -9,9 +9,16 @@ full story (English and Dutch) and the APK.
 
 ## [Unreleased]
 
+## [v1.4.0-beta.1] — 2026-12-27 (test release: a start popup behind the icon; a sound without a popup)
+A **prerelease**. Works with ha-pipup 2.2.0; nothing to change in your automations.
 ### Added
+- **A start popup** (#115, idea and first version by @pergolafabio): save one popup with `POST /launcher`
+  (the same JSON as `/notify`) and a tap on PiPup's icon shows it instead of the status screen, for example
+  to get a dashboard back. `DELETE /launcher` forgets it. While one is saved, a second icon "PiPup settings"
+  leads to the status screen. With nothing saved the icon does what it always did.
 - **Sound-only playback** via `POST /sound?sound=default&soundVolume=0.8`, with `action=stop` to stop
   the current sound. This reuses PiPup's notification sound player without showing or redrawing a popup.
+  By @pergolafabio (#113).
 
 ## [v1.3.1] — 2026-12-27 (the microphone in a web popup on Android 11 and later)
 The stable release of 1.3.1-beta.1 (below). Works with ha-pipup 2.2.0; nothing to change in your

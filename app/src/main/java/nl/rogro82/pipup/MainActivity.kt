@@ -45,6 +45,8 @@ class MainActivity : Activity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        // savedInstanceState: a recreated status screen still carries the tap that once opened it
+        if (savedInstanceState == null && showStartPopup(intent)) return
         setContentView(R.layout.activity_main)
 
         // start service in foreground
@@ -84,7 +86,20 @@ class MainActivity : Activity() {
     override fun onNewIntent(intent: Intent?) {
         super.onNewIntent(intent)
         setIntent(intent)
+        // not while an install confirmation is open: finishing would lose its result
+        if (!mConfirmOnly && showStartPopup(intent)) return
         handleConfirmInstall(intent)
+    }
+
+    /// 1.4.0 (#115): a tap on the icon opens the start popup, if one is saved (LauncherPopup).
+    /// This screen closes, so Back or a dismissed popup leads to the home screen.
+    private fun showStartPopup(intent: Intent?): Boolean {
+        if (!LauncherPopup.opensPopup(this, intent)) return false
+        val service = Intent(this, PiPupService::class.java).setAction(PiPupService.ACTION_SHOW_LAUNCHER)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) startForegroundService(service)
+        else startService(service)
+        finish()
+        return true
     }
 
     /// Opened only to launch the pending install confirmation; closes again afterwards.

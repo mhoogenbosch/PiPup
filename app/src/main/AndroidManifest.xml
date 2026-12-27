@@ -226,6 +226,7 @@
         <activity
                 android:name=".MainActivity"
                 android:exported="true"
+                android:launchMode="singleTop"
                 android:label="@string/app_name"
                 android:banner="@drawable/ic_banner"
                 android:icon="@drawable/ic_banner"
@@ -241,6 +242,26 @@
                 <category android:name="android.intent.category.LAUNCHER"/>
             </intent-filter>
         </activity>
+
+        <!-- singleTop above: a tap on the icon must arrive as onNewIntent when the status
+             screen is still around in the background, or the start popup would not show.
+             This entry (1.4.0, #115) leads to the status screen while the icon opens a start
+             popup; LauncherPopup switches it on and off. -->
+        <activity-alias
+                android:name=".SettingsLauncher"
+                android:targetActivity=".MainActivity"
+                android:enabled="false"
+                android:exported="true"
+                android:label="@string/settings_entry"
+                android:banner="@drawable/ic_banner_settings"
+                android:icon="@drawable/ic_banner_settings"
+                android:logo="@drawable/ic_banner_settings">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN"/>
+                <category android:name="android.intent.category.LEANBACK_LAUNCHER"/>
+                <category android:name="android.intent.category.LAUNCHER"/>
+            </intent-filter>
+        </activity-alias>
     </application>
 
 </manifest>
