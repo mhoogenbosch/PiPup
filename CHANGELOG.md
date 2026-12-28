@@ -8,6 +8,11 @@ Every version below has a [GitHub release](https://github.com/mhoogenbosch/PiPup
 full story (English and Dutch) and the APK.
 
 ## [Unreleased]
+### Added
+- **`touch: false`**: a popup without buttons lets the touches inside its window through to the app behind it.
+  On Android 8 and later such a popup takes every touch, transparent parts included, so a corner overlay on a
+  tablet or intercom panel blocked what was under it. Unset nothing changes. On Android 12 and later such a popup is drawn slightly
+  see-through, because Android passes no touches through otherwise; without a touch screen nothing changes there.
 ### Docs
 - Readme: a new layout, with contents, a short list of what the app can do instead of the long one, a table of
   all endpoints, and sections of their own for `/sound` and `/update`. Old links keep working.

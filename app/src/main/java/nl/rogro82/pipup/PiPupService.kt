@@ -3,9 +3,11 @@ package nl.rogro82.pipup
 import android.app.*
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.content.pm.ServiceInfo
 import android.graphics.BitmapFactory
 import android.graphics.PixelFormat
+import android.hardware.input.InputManager
 import android.net.nsd.NsdManager
 import android.net.nsd.NsdServiceInfo
 import android.os.Build
@@ -902,9 +904,21 @@ class PiPupService : Service(), WebServer.Handler {
     private fun keyOf(id: String?): String = id?.takeIf { it.isNotEmpty() } ?: ""
 
     /// Window of one popup (0.24.0): sized to its content and placed by gravity, so
-    /// several popups sit side by side. Only a popup with buttons takes input.
-    @Suppress("DEPRECATION")
+    /// several popups sit side by side. Which input it takes: WindowInput.kt.
     private fun windowParams(popup: PopupProps, key: String): WindowManager.LayoutParams {
+        val passTouches = !takesTouches(popup, Build.VERSION.SDK_INT) && canPassTouches(
+            Build.VERSION.SDK_INT, packageManager.hasSystemFeature(PackageManager.FEATURE_TOUCHSCREEN))
+        val params = placedWindowParams(popup, key, passTouches)
+        // Android 12+ blocks a touch through a more opaque overlay of another app
+        if (passTouches && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S)
+            params.alpha = getSystemService(InputManager::class.java).maximumObscuringOpacityForTouch
+        return params
+    }
+
+    @Suppress("DEPRECATION")
+    private fun placedWindowParams(
+        popup: PopupProps, key: String, passTouches: Boolean
+    ): WindowManager.LayoutParams {
         val layoutFlags: Int = when {
             Build.VERSION.SDK_INT >= Build.VERSION_CODES.O -> WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY
             // Android 6/7 (< O): TYPE_SYSTEM_ALERT draws over other apps with the
@@ -914,20 +928,7 @@ class PiPupService : Service(), WebServer.Handler {
             else -> WindowManager.LayoutParams.TYPE_SYSTEM_ALERT
         }
 
-        val baseWindowFlags = if (popup.buttons.isNotEmpty())
-            WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL
-        else {
-            // A button-less popup must never take input. On Android < 8 the overlay is a
-            // TYPE_SYSTEM_ALERT window, which was reported to swallow the remote's D-pad/Back/Home
-            // on Android 6 until the popup expired; add FLAG_NOT_TOUCHABLE there so the window is
-            // fully input-transparent and keys reach the launcher behind it. On 8+ the
-            // TYPE_APPLICATION_OVERLAY + FLAG_NOT_FOCUSABLE already passes input through, so leave
-            // that path unchanged.
-            var f = WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE
-            if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O)
-                f = f or WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE
-            f
-        }
+        val baseWindowFlags = inputFlags(popup.buttons.isNotEmpty(), passTouches)
         // Service overlay windows bypass PhoneWindow and do not automatically inherit the
         // manifest's hardwareAccelerated flag; TextureView (video popups) requires HWUI to
         // allocate a SurfaceTexture and render frames (#97).
@@ -2086,6 +2087,7 @@ class PiPupService : Service(), WebServer.Handler {
                                             soundVolume = params["soundVolume"]?.toFloatOrNull(),
                                             bringToFront = params["bringToFront"]?.toBoolean() ?: false,
                                             stack = params["stack"],
+                                            touch = params["touch"]?.toBoolean(),
                                             width = params["width"]?.toIntOrNull()
                                         )
                                     }
