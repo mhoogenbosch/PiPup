@@ -85,8 +85,11 @@ data class PopupProps(
     // 0.29.1 (#73): the popup window covers the whole display, status and navigation bars
     // included, instead of being laid out inside them; its content is centred. For a frameless
     // full-screen page give `padding: 0`, `borderWidth: 0` and media sized to the screen.
-    // Touch keeps working for button-less popups. A grid with `fullscreen` implies this.
+    // Touch keeps working for button-less popups (see `touch`). A grid with `fullscreen` implies this.
     val fullscreen: Boolean = false,
+    // Whether a popup without buttons takes the touches inside its window (a page that is
+    // tapped) or lets them through to the app behind it (false). null = takes them (Android 8+).
+    val touch: Boolean? = null,
     // 1.1.0-beta.3 (#101): a fixed popup width in px, padding included; the title and message
     // wrap and the height follows. Media keeps its own size, so give a width at least as wide.
     // null = the width follows the content (classic). Ignored on a full-screen popup.
