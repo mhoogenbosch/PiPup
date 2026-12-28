@@ -543,8 +543,18 @@ visible difference. For a frameless full-screen page:
   "media": { "web": { "uri": "http://ha.local:8123/local/clock.html", "width": 1024, "height": 600 } } }
 ```
 
-A full-screen popup never stacks. Touch keeps working for a popup without buttons; note that it then
-also takes every touch away from the app underneath for as long as it is up.
+A full-screen popup never stacks. It takes every touch away from the app underneath for as long as it is
+up, so a page in it can be tapped; `"touch": false` lets the touches through instead.
+
+#### Touch (`touch`)
+
+On a device with a touch screen (a tablet, an intercom panel) a popup takes the touches inside its window, also
+in its transparent parts. `"touch": false` lets them through to the app behind it, for an overlay you only look
+at. A popup with buttons always takes touches. On Android 12 and later Android only passes touches through a
+window that is slightly see-through, so there such a popup is drawn at the most opaque level Android allows (0.8
+by default), and where two of them overlap touches may still be blocked. On a TV without a touch screen nothing
+changes there. Below Android 8 a popup without buttons lets touches through unless `touch` is `true`;
+on Android 6 such a popup was seen to take the remote's keys as well.
 
 #### Camera wall (`grid`)
 
@@ -924,6 +934,7 @@ Form-fields:
 | iconPosition    | String left/right (default=left, since 0.13.0) |
 | iconWidth       | Integer pixels (default=96, since 0.13.0)    |
 | showProgress    | Boolean (default=false, since 0.7.0)         |
+| touch           | Boolean, `false` lets touches through, see [Touch](#touch-touch) |
 | width           | Integer pixels, fixed popup width (since 1.1.0) |
 
 `width` (1.1.0, #101; JSON and multipart) fixes the popup's width, padding included: the title and message

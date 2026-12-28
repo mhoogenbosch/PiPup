@@ -8,6 +8,11 @@ Every version below has a [GitHub release](https://github.com/mhoogenbosch/PiPup
 full story (English and Dutch) and the APK.
 
 ## [Unreleased]
+### Added
+- **`touch: false`**: a popup without buttons lets the touches inside its window through to the app behind it.
+  On Android 8 and later such a popup takes every touch, transparent parts included, so a corner overlay on a
+  tablet or intercom panel blocked what was under it. Unset nothing changes. On Android 12 and later such a popup is drawn slightly
+  see-through, because Android passes no touches through otherwise; without a touch screen nothing changes there.
 
 ## [v1.5.1-beta.1] — 2026-12-30 (test release: grants for the main profile, and the app says who it is)
 A **prerelease**. Nothing to change in your automations. Goes with ha-pipup 2.3.0b1, and works with 2.2.0.
