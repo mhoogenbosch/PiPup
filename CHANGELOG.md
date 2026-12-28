@@ -9,6 +9,13 @@ full story (English and Dutch) and the APK.
 
 ## [Unreleased]
 
+## [v1.4.0] — 2026-12-28 (a start popup behind the icon; a sound without a popup)
+The stable release of 1.4.0-beta.1 (below), with the same code. Works with ha-pipup 2.2.0; nothing to
+change in your automations.
+### Added
+- **A start popup** (#115) and **sound-only playback** (#113), both by @pergolafabio: see beta.1. Confirmed
+  by @pergolafabio on an indoor panel, and tested on a Fire TV Stick (Fire OS 7).
+
 ## [v1.4.0-beta.1] — 2026-12-27 (test release: a start popup behind the icon; a sound without a popup)
 A **prerelease**. Works with ha-pipup 2.2.0; nothing to change in your automations.
 ### Added
