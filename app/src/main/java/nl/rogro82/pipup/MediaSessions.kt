@@ -80,10 +80,10 @@ object MediaSessions {
     }
 
     /// Why there is no access: Android ignores the grant on low-RAM devices.
-    private fun reason(context: Context): String {
-        val am = context.getSystemService(Context.ACTIVITY_SERVICE) as ActivityManager
-        return if (am.isLowRamDevice) "low_ram" else "not_granted"
-    }
+    private fun reason(context: Context): String = if (lowRam(context)) "low_ram" else "not_granted"
+
+    fun lowRam(context: Context): Boolean =
+        (context.getSystemService(Context.ACTIVITY_SERVICE) as ActivityManager).isLowRamDevice
 
     fun unavailableMessage(context: Context): String = when (reason(context)) {
         "low_ram" -> "this device is marked low-RAM, and Android gives no app access to media sessions there"

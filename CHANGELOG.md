@@ -9,6 +9,23 @@ full story (English and Dutch) and the APK.
 
 ## [Unreleased]
 
+## [v1.5.0-beta.1] — 2026-12-29 (test release: Fix buttons for the optional grants, video that reconnects)
+A **prerelease**, on top of 1.4.1-beta.1 (below). Works with ha-pipup 2.2.0; nothing to change in your
+automations.
+### Added
+- **Fix buttons for what plays, the app in front and notifications** (#94, by @enboig). Access to media
+  sessions and usage access could only be given over adb. Where the TV has a settings screen for them, the
+  status screen now has a **Fix** button that opens it, and `POST /permissions/fix?what=media|usage` does the
+  same; elsewhere it shows the adb command. On Android 13 and later a button asks for the notification
+  permission. All three are optional and never shown as a problem. `/state.permissions` has `media` and
+  `notifications`.
+- **A video popup reconnects when its stream breaks**, as a WHEP popup already did: after 1, 2, 4 and then
+  every 8 seconds, at most 30 times in a row (5 if it never showed a picture). A refused login is not repeated. Before, it stayed on its last picture. Tested on a Fire TV
+  Stick with an RTSP camera: connection refused, accepted but closed, and gone for a second.
+### Fixed
+- **A Fix button that did nothing** on a TV without that settings screen (#94, by @enboig; measured on a Mi
+  Box 4 with Android 9). The status screen now shows the adb command there.
+
 ## [v1.4.1-beta.1] — 2026-12-29 (test release: smoother popups, fixes from a full review)
 A **prerelease**. Works with ha-pipup 2.2.0; nothing to change in your automations. The fixes come from a
 review of the whole app.

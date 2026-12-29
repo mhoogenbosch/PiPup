@@ -29,6 +29,7 @@ import androidx.media3.common.MimeTypes
 import androidx.media3.exoplayer.DefaultLoadControl
 import androidx.media3.exoplayer.DefaultRenderersFactory
 import androidx.media3.exoplayer.ExoPlaybackException
+import androidx.media3.datasource.HttpDataSource
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.analytics.AnalyticsListener
 import androidx.media3.exoplayer.mediacodec.MediaCodecInfo
@@ -600,6 +601,9 @@ sealed class PopupView(context: Context, val popup: PopupProps) : LinearLayout(c
         private var mMutedFallbackUsed = false
         private var mStallTimeout: Runnable? = null
         private var mStallDeadlineMs: Long = Long.MAX_VALUE
+        private var mReconnect: Runnable? = null
+        private var mReconnects = 0
+        private var mPlayingSinceMs = 0L
         private var mCurrentWidth: Int = media.width
         private var mCurrentHeight: Int = provisionalVideoHeight(media.width, media.height)
 
@@ -668,7 +672,52 @@ sealed class PopupView(context: Context, val popup: PopupProps) : LinearLayout(c
             )
         }
 
+        /// 1.5.0: a stream that breaks (camera rebooting, Wi-Fi gone for a moment) is opened
+        /// again, as a WHEP popup already did; the last picture stays until the new one is
+        /// there. Same player and surface, so no decoder choice is made anew.
+        private fun scheduleReconnect(player: ExoPlayer): Boolean {
+            val now = SystemClock.elapsedRealtime()
+            // only a stream that held for a while starts the count again, or one that keeps
+            // breaking after its first frame would be retried forever
+            if (mPlayingSinceMs > 0 && now - mPlayingSinceMs >= RECONNECT_STABLE_MS) mReconnects = 0
+            mPlayingSinceMs = 0L
+            val delay = reconnectDelayMs(mReconnects, mFirstFrameSeen) ?: return false
+            mReconnects++
+            cancelReconnect()
+            val task = Runnable {
+                mReconnect = null
+                if (mDestroyed || mExoPlayer !== player) return@Runnable
+                Log.i(LOG_TAG, "video: reconnecting (attempt $mReconnects)")
+                cancelStallWatchdog()  // it belongs to the previous attempt
+                // read before stop(); a live stream continues at its live edge, a file where it
+                // stopped. No known length (an endless HTTP stream) counts as live.
+                val live = player.isCurrentMediaItemLive || player.duration == C.TIME_UNSET
+                // prepare() does nothing on a player that "ended": it has to be idle first
+                player.stop()
+                if (live) player.seekToDefaultPosition()
+                player.prepare()
+                // A server that accepts and closes gives no error and no end, just silence.
+                val silent = Runnable {
+                    mReconnect = null
+                    if (mDestroyed || mExoPlayer !== player) return@Runnable
+                    Log.w(LOG_TAG, "video: no picture after reconnecting")
+                    scheduleReconnect(player)
+                }
+                mReconnect = silent
+                postDelayed(silent, hardwareBufferingStallTimeoutMs(media.bufferMs) + 15_000L)
+            }
+            mReconnect = task
+            postDelayed(task, delay)
+            return true
+        }
+
+        private fun cancelReconnect() {
+            mReconnect?.let { removeCallbacks(it) }
+            mReconnect = null
+        }
+
         private fun releasePlayer(fastTeardown: Boolean) {
+            cancelReconnect()
             val player = mExoPlayer ?: return
             mExoPlayer = null
             // Orderly teardown: stop decoding, detach the output surface, then release. A bare
@@ -757,7 +806,7 @@ sealed class PopupView(context: Context, val popup: PopupProps) : LinearLayout(c
                 mTextureView!!
             }
 
-            val isRtsp = uri.startsWith("rtsp://", ignoreCase = true) || uri.startsWith("rtsps://", ignoreCase = true)
+            val isRtsp = isRtspUri(uri)
             val item = MediaItem.fromUri(uri)
             val source = if (isRtsp)
                 RtspMediaSource.Factory().setForceUseRtpTcp(true).createMediaSource(item)
@@ -841,6 +890,16 @@ sealed class PopupView(context: Context, val popup: PopupProps) : LinearLayout(c
                                 "hardware decoder rendered no frame after reaching STATE_READY"
                             )
                         }
+                        // A dropped RTSP connection is no error to ExoPlayer: after 8 s without
+                        // data the stream counts as ended (measured on a Fire TV). A live stream
+                        // has no end, so that means it is gone. A recording does end, and so does
+                        // an HLS broadcast, which says so itself.
+                        if (playbackState == Player.STATE_ENDED && isRtsp && player.isCurrentMediaItemLive) {
+                            Log.w(LOG_TAG, "video: the live stream stopped")
+                            cancelStallWatchdog()
+                            try { onMediaError?.invoke("the live stream stopped") } catch (_: Throwable) {}
+                            scheduleReconnect(player)
+                        }
                     }
                     override fun onVideoSizeChanged(videoSize: VideoSize) {
                         if (mDestroyed || mExoPlayer !== player) return
@@ -852,7 +911,9 @@ sealed class PopupView(context: Context, val popup: PopupProps) : LinearLayout(c
                     override fun onRenderedFirstFrame() {
                         if (mDestroyed || mExoPlayer !== player) return
                         mFirstFrameSeen = true
+                        mPlayingSinceMs = SystemClock.elapsedRealtime()
                         cancelStallWatchdog()
+                        cancelReconnect()
                         onStreamFirstFrame()
                     }
                     override fun onPlayerError(error: PlaybackException) {
@@ -876,6 +937,10 @@ sealed class PopupView(context: Context, val popup: PopupProps) : LinearLayout(c
                             return
                         }
                         try { onMediaError?.invoke(detail) } catch (_: Throwable) {}
+                        val status = (error.cause as? HttpDataSource.InvalidResponseCodeException)?.responseCode
+                            ?: rtspStatus(error.cause?.message)
+                        if (isStreamConnectionError(error.errorCode) && !isLoginRefused(status)) scheduleReconnect(player)
+                        else cancelReconnect()
                     }
                 })
                 setMediaSource(source)
@@ -1773,6 +1838,42 @@ internal fun isVideoDecoderError(errorCode: Int, causeClassName: String? = null)
             )
         else -> false
     }
+
+internal fun isRtspUri(uri: String): Boolean =
+    uri.startsWith("rtsp://", ignoreCase = true) || uri.startsWith("rtsps://", ignoreCase = true)
+
+/// Whether an ExoPlayer error is about the connection to the stream, so opening it again can
+/// help (1.5.0). Not a wrong file, a refused permission or content the TV cannot decode.
+internal fun isStreamConnectionError(errorCode: Int): Boolean =
+    when (errorCode) {
+        PlaybackException.ERROR_CODE_BEHIND_LIVE_WINDOW,
+        PlaybackException.ERROR_CODE_IO_UNSPECIFIED,
+        PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_FAILED,
+        PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_TIMEOUT,
+        PlaybackException.ERROR_CODE_IO_BAD_HTTP_STATUS -> true
+        else -> false
+    }
+
+/// Wait before reconnect number [attempt] (from 0), in the rhythm of the WHEP page: 1, 2, 4,
+/// then every 8 s; null after [MAX_RECONNECTS] in a row, or [MAX_FIRST_CONNECTS] for a stream
+/// that never showed a picture: that is more likely a wrong address than a short outage.
+internal fun reconnectDelayMs(attempt: Int, hadPicture: Boolean): Long? =
+    if (attempt >= (if (hadPicture) MAX_RECONNECTS else MAX_FIRST_CONNECTS)) null
+    else minOf(8_000L, 1_000L shl attempt.coerceAtMost(3))
+
+internal const val MAX_RECONNECTS = 30
+internal const val MAX_FIRST_CONNECTS = 5
+
+/// The status in Media3's message for a refused RTSP request ("DESCRIBE 401"), or null.
+internal fun rtspStatus(message: String?): Int? =
+    message?.let { Regex("^[A-Z_]+ (\\d{3})$").find(it.trim()) }?.groupValues?.get(1)?.toInt()
+
+/// Never retried: cameras lock an address out after a handful of failed logins.
+internal fun isLoginRefused(status: Int?): Boolean = status == 401 || status == 403
+
+/// A stream that played this long counts as recovered. Well over the 8 s it takes to notice
+/// that an RTSP stream is gone, which count as playing here.
+private const val RECONNECT_STABLE_MS = 20_000L
 
 /// Whether an ExoPlayer error code is an AudioTrack/AudioSink failure that can be bypassed by
 /// retrying without audio (e.g. another app holds exclusive audio output).

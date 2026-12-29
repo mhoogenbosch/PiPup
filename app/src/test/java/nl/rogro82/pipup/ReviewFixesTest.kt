@@ -76,7 +76,7 @@ class ReviewFixesTest {
     @Test
     fun aWorkingScreenOffRouteMakesTheOtherOneUnneeded() {
         assertEquals(listOf(Permissions.KEY_OVERLAY, Permissions.KEY_INSTALL), Permissions.neededKeys(canSleep = true))
-        assertEquals(Permissions.FIXABLE_KEYS, Permissions.neededKeys(canSleep = false))
+        assertEquals(Permissions.CORE_KEYS, Permissions.neededKeys(canSleep = false))
     }
 
     // the app in front
