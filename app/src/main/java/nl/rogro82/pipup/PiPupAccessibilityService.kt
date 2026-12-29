@@ -42,6 +42,10 @@ class PiPupAccessibilityService : AccessibilityService() {
         @Volatile
         private var instance: PiPupAccessibilityService? = null
 
+        /// Whether the service is connected. Enough for home and back, which every Android
+        /// version has; the lock action needs [available] (1.4.1).
+        fun connected(): Boolean = instance != null
+
         /// Whether the service is connected *and* the platform has the lock action.
         fun available(): Boolean =
             Build.VERSION.SDK_INT >= Build.VERSION_CODES.P && instance != null

@@ -17,6 +17,10 @@ import javax.net.ssl.X509TrustManager
 import android.os.Build
 import android.util.Log
 import androidx.core.content.ContextCompat
+import java.io.ByteArrayOutputStream
+import java.io.File
+import java.io.InputStream
+import java.io.OutputStream
 import java.net.HttpURLConnection
 import java.net.URL
 import java.util.concurrent.atomic.AtomicLong
@@ -28,7 +32,9 @@ import java.util.concurrent.atomic.AtomicLong
 /// it on request (from its own popup or from the Home Assistant integration).
 ///
 /// Android only allows an APK to replace an installed one when both are signed
-/// with the same key, so a tampered download cannot be installed over this app.
+/// with the same key, so a tampered download cannot be installed over this app. That says
+/// nothing about an APK with another package name, so since 1.4.1 the installer is told to
+/// accept only PiPup's own package (see [installLatest]).
 /// On Android 12+ a self-update runs silently (USER_ACTION_NOT_REQUIRED); older
 /// versions always show the system's install confirmation on the TV.
 object UpdateManager {
@@ -289,7 +295,7 @@ object UpdateManager {
                 Log.w(LOG_TAG, "Update check failed: ${lastError}")
                 return false
             }
-            val body = conn.inputStream.bufferedReader().use { it.readText() }
+            val body = conn.inputStream.use { String(readCapped(it, MAX_RELEASES_BYTES), Charsets.UTF_8) }
             val parsed = Json.readTree(body)
             // a folder holds the releases LIST; pick like the Kiosk Satellite mirror does
             val node = if (parsed.isArray) parsed.firstOrNull {
@@ -298,12 +304,20 @@ object UpdateManager {
                 lastError = "no release in $releasesUrl"
                 return false
             } else parsed
-            latestVersion = node.path("tag_name").asText("").removePrefix("v").ifBlank { null }
+            val version = node.path("tag_name").asText("").removePrefix("v").ifBlank { null }
             val asset = node.path("assets").firstOrNull {
                 it.path("name").asText("").endsWith(".apk")
             }
-            downloadUrl = if (folder != null) asset?.path("name")?.asText()?.let { "$folder/$it" }
-                else asset?.path("browser_download_url")?.asText()
+            // 1.4.1: a release is published a few minutes before its APK is attached. Taking
+            // the version then announced an update that could not be installed, and used up
+            // its one announcement. Keep what was known; the next check finds the APK.
+            if (asset == null) {
+                lastError = "release $version has no APK yet"
+                return false
+            }
+            latestVersion = version
+            downloadUrl = if (folder != null) "$folder/${asset.path("name").asText()}"
+                else asset.path("browser_download_url").asText("").ifBlank { null }
             lastCheckedAt = System.currentTimeMillis()
             lastError = null
             Log.d(LOG_TAG, "Latest release: $latestVersion (running ${BuildConfig.VERSION_NAME})")
@@ -441,6 +455,7 @@ object UpdateManager {
         // committed must be abandoned, or its staged APK stays on disk until reboot.
         var installer: PackageInstaller? = null
         var sessionId = -1
+        var staged: File? = null   // Android 6 only, see below
         return try {
             val conn = openWithRedirects(url, readTimeoutMs = 60000)
             if (conn.responseCode != 200) {
@@ -453,11 +468,17 @@ object UpdateManager {
             }
             // Header instead of contentLengthLong: that one needs API 24, minSdk is 23.
             downloadTotalBytes = conn.getHeaderField("Content-Length")?.toLongOrNull() ?: -1L
+            if (downloadTotalBytes > MAX_APK_BYTES) throw Exception("APK too large ($downloadTotalBytes bytes)")
 
             installer = context.packageManager.packageInstaller
             val params = PackageInstaller.SessionParams(
                 PackageInstaller.SessionParams.MODE_FULL_INSTALL
             )
+            // 1.4.1: only PiPup itself. From Android 7 on the installer refuses an APK with
+            // another package name; Android 6 does not look at this, so there it is checked
+            // on a copy on disk before the session gets it.
+            params.setAppPackageName(context.packageName)
+            if (Build.VERSION.SDK_INT < Build.VERSION_CODES.N) staged = File(context.cacheDir, "update.apk")
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
                 // Self-update without a confirmation dialog. Only honoured on
                 // Android 12+; older devices show the system installer UI, which
@@ -467,28 +488,23 @@ object UpdateManager {
                 )
             }
 
+            staged?.let { file ->
+                conn.inputStream.use { input -> file.outputStream().use { copyApk(input, it, count = true) } }
+                requireWholeDownload()
+                @Suppress("DEPRECATION")
+                val found = context.packageManager.getPackageArchiveInfo(file.path, 0)?.packageName
+                if (found != context.packageName) throw Exception("not a PiPup APK (${found ?: "unreadable"})")
+            }
+
             sessionId = installer.createSession(params)
             installer.openSession(sessionId).use { session ->
                 session.openWrite("pipup.apk", 0, -1).use { out ->
-                    // Copy by hand instead of copyTo() so /state can report progress (0.23.0).
-                    conn.inputStream.use { input ->
-                        val buffer = ByteArray(64 * 1024)
-                        while (true) {
-                            val n = input.read(buffer)
-                            if (n < 0) break
-                            out.write(buffer, 0, n)
-                            downloadedBytes += n
-                        }
-                    }
+                    val file = staged
+                    if (file != null) file.inputStream().use { copyApk(it, out, count = false) }
+                    else conn.inputStream.use { copyApk(it, out, count = true) }
                     session.fsync(out)
                 }
-                // A connection that drops mid-body ends the stream like a normal EOF, so a
-                // truncated APK would otherwise be committed and fail as "invalid package"
-                // (or worse, be parsed). Only checkable when the server sent a length.
-                val total = downloadTotalBytes
-                if (total > 0 && downloadedBytes != total) {
-                    throw TruncatedDownload("download failed: truncated ($downloadedBytes of $total bytes)")
-                }
+                requireWholeDownload()
                 installPhase = "installing"
                 registerResultReceiver(context)
                 session.commit(pendingIntent(context, sessionId).intentSender)
@@ -513,8 +529,51 @@ object UpdateManager {
                 Log.e(LOG_TAG, it, ex)
                 lastError = it   // 0.19.1: a download/commit exception now shows in /state
             }
+        } finally {
+            staged?.let { runCatching { it.delete() } }
         }
     }
+
+    /// Copy by hand instead of copyTo() so /state can report progress (0.23.0), and so a
+    /// server that never stops sending cannot fill the TV's storage (1.4.1).
+    private fun copyApk(input: InputStream, out: OutputStream, count: Boolean) {
+        val buffer = ByteArray(64 * 1024)
+        var copied = 0L
+        while (true) {
+            val n = input.read(buffer)
+            if (n < 0) break
+            copied += n
+            if (copied > MAX_APK_BYTES) throw Exception("APK too large (over $MAX_APK_BYTES bytes)")
+            out.write(buffer, 0, n)
+            if (count) downloadedBytes += n
+        }
+    }
+
+    /// A connection that drops mid-body ends the stream like a normal EOF, so a truncated APK
+    /// would otherwise be committed and fail as "invalid package" (or worse, be parsed). Only
+    /// checkable when the server sent a length.
+    private fun requireWholeDownload() {
+        val total = downloadTotalBytes
+        if (total > 0 && downloadedBytes != total) {
+            throw TruncatedDownload("download failed: truncated ($downloadedBytes of $total bytes)")
+        }
+    }
+
+    /// The whole of [input], or an exception once it is longer than [max] bytes.
+    internal fun readCapped(input: InputStream, max: Int): ByteArray {
+        val out = ByteArrayOutputStream()
+        val buffer = ByteArray(16 * 1024)
+        while (true) {
+            val n = input.read(buffer)
+            if (n < 0) return out.toByteArray()
+            if (out.size() + n > max) throw Exception("answer too large (over $max bytes)")
+            out.write(buffer, 0, n)
+        }
+    }
+
+    /// GitHub's /releases list with full release notes is a few hundred KB; the APK is 8 MB.
+    private const val MAX_RELEASES_BYTES = 8 * 1024 * 1024
+    private const val MAX_APK_BYTES = 200L * 1024 * 1024
 
     private class TruncatedDownload(message: String) : Exception(message)
 
