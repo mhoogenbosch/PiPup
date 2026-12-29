@@ -129,11 +129,9 @@ object TvControl {
         intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_RESET_TASK_IF_NEEDED)
 
         // 1.4.1: Android 10+ drops a start from the background without an error, so this used
-        // to answer "launched" while nothing opened. Said before the TV is woken for nothing.
-        // A connected media listener may be an exemption too, so then the start is tried.
-        if (!Permissions.canLaunchActivity(context) && !MediaSessions.hasAccess(context)) {
-            return Result(false, 501, Permissions.BLOCKED_ERROR)
-        }
+        // to answer "launched" while nothing opened. The start is still tried, since Android has
+        // more exemptions than PiPup can see, but the answer then says that it may be blocked.
+        val maybeBlocked = !Permissions.canLaunchActivity(context) && !MediaSessions.hasAccess(context)
 
         // 0.32.0-beta.3: "woke" only when the screen really came on (within 3 s); the
         // attempt alone said yes on a TCL whose screen stayed off. The app is opened either
@@ -146,8 +144,11 @@ object TvControl {
             val started = intent.`package` ?: intent.component?.packageName ?: pkg
             lastLaunched = started
             lastLaunchedAt = SystemClock.elapsedRealtime()
-            Log.i(LOG_TAG, "launched ${started ?: uri}" + if (woke) " (woke the screen first)" else "")
-            Result(true, 200, "launched", mapOf("package" to started, "uri" to uri, "woke" to woke,
+            Log.i(LOG_TAG, "launched ${started ?: uri}" + (if (woke) " (woke the screen first)" else "") +
+                if (maybeBlocked) "; probably blocked by Android" else "")
+            val message = if (maybeBlocked) "sent, but probably not opened: ${Permissions.BLOCKED_ERROR}" else "launched"
+            Result(true, 200, message, mapOf("maybeBlocked" to maybeBlocked,
+                "package" to started, "uri" to uri, "woke" to woke,
                 "screenOn" to PowerController.screenOn(context)))
         } catch (ex: ActivityNotFoundException) {
             Result(false, 404, "nothing handles ${uri ?: pkg}")

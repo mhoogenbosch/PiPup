@@ -1315,8 +1315,9 @@ class PiPupService : Service(), WebServer.Handler {
                     Log.e(LOG_TAG, "push $event: building state failed: ${ex.message}")
                 }
             }
-        } catch (ex: java.util.concurrent.RejectedExecutionException) {
-            Log.d(LOG_TAG, "push $event: the service is stopping")
+        } catch (ex: Throwable) {
+            // the service is stopping, or there is no memory for the thread
+            Log.w(LOG_TAG, "push $event not sent: ${ex.message}")
         }
     }
 
@@ -2041,7 +2042,8 @@ class PiPupService : Service(), WebServer.Handler {
                                                 // downsample by powers of two until the longer side fits;
                                                 // anything up to 2048 px decodes at full size (1.4.1; was
                                                 // 4096, which is 33 MB for a 4K snapshot)
-                                                val maxSide = maxOf(MAX_IMAGE_SIDE_PX.toLong(), 2L * imageWidth)
+                                                // twice the shown width, for the longer side
+                                                val maxSide = maxOf(MAX_IMAGE_SIDE_PX.toLong(), 2L * imageWidth * maxOf(w, h) / w)
                                                 var sample = 1
                                                 while (maxOf(w, h).toLong() / sample > maxSide) sample *= 2
                                                 val opts = BitmapFactory.Options().apply { inSampleSize = sample }

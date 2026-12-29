@@ -29,7 +29,7 @@ review of the whole app.
 - **A crashed web page took the whole app down** on Android 8 and later. Now only that popup is removed
   (reason `web_page_crashed`).
 - **`/launch` answered "launched" while Android had blocked it** (Android 10 and later, without the overlay
-  permission): now a 501 that says what is missing.
+  permission): the answer now says so, with `maybeBlocked: true` and what is missing.
 - **The `home` and `back` keys needed Android 9** for no reason; with the accessibility service on they now
   work on Android 6 to 8.1 too.
 - A poster that is still loading is stopped with its popup, and its memory is freed.

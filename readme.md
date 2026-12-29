@@ -674,7 +674,7 @@ aspect. Set `width` and `height` to the desired video dimensions.
 | `fit` | Center the whole image, preserve aspect; unused space may remain |
 | `fill` | Fill the area, preserve aspect; crop the excess at the center |
 | `stretch` | Fill the area by stretching the image independently in each direction |
-| `center` | Center at the image's original size, without scaling; clip anything outside |
+| `center` | Center at the image's original size, without scaling (since 1.4.1 an image larger than the screen is first scaled down to fit it); clip anything outside |
 | omitted or unrecognized | Preserve the existing poster sizing and stretching behavior |
 
 ```json
@@ -1584,7 +1584,7 @@ Two more keys:
 - `webhook`: an `http(s)` URL. The app POSTs its `/state` JSON plus an `event` field to it on every
   change: `popup_shown` (with `shownId`), `popup_replaced` (with `shownId` and
   `replacedId`, both the id that was redrawn), `popup_removed` (with `reason`
-  expired / cancelled / button / back / watchdog, and `removedId`), `started`, `screen_on`,
+  expired / cancelled / button / back / watchdog / web_page_crashed, and `removedId`), `started`, `screen_on`,
   `screen_off`, `permissions`, `volume_changed` and `control` (after a launch, key or volume call;
   since 0.29.0), `media` (what plays changed, or a seek; since 1.0.0), and `settings` right after the
   webhook is set. A failed POST is
