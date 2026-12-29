@@ -51,7 +51,7 @@
         <intent>
             <action android:name="android.app.action.ADD_DEVICE_ADMIN"/>
         </intent>
-        <!-- 1.1.0: usage access and notification-listener access get Fix buttons too -->
+        <!-- 1.5.0 (#94): usage access and notification-listener access get Fix buttons too -->
         <intent>
             <action android:name="android.settings.USAGE_ACCESS_SETTINGS"/>
         </intent>

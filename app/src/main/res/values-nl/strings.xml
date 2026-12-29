@@ -40,4 +40,12 @@
     <string name="status_ha_pipup_behind">ha-pipup %1$s — update beschikbaar: %2$s</string>
     <string name="status_ha_pipup_too_old">ha-pipup %1$s is te oud voor deze app — installeer %2$s of nieuwer</string>
     <string name="status_ha_pipup_recommended">aanbevolen ha-pipup: %1$s (nog geen integratie gezien)</string>
+    <string name="permission_media">Wat er speelt (mediasessies)</string>
+    <string name="permission_media_why">Laat Home Assistant zien wat er speelt.</string>
+    <string name="permission_media_find">Laat Home Assistant zien wat er speelt. Zoek PiPup in de lijst en zet het aan.</string>
+    <string name="permission_usage">App op de voorgrond (gebruikstoegang)</string>
+    <string name="permission_usage_why">Laat Home Assistant zien welke app op de voorgrond staat.</string>
+    <string name="permission_usage_find">Laat Home Assistant zien welke app op de voorgrond staat. Zoek PiPup in de lijst en zet het aan.</string>
+    <string name="permission_notifications">Meldingen</string>
+    <string name="permission_notifications_why">Toont de melding dat de dienst draait; die opent dit scherm.</string>
 </resources>

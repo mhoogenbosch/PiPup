@@ -32,7 +32,7 @@ connection open.
 - **What plays, and a button press** (since 1.0.0) — `GET /media` reports the playing app, title,
   state and position in any app with a media session, `GET /media/art` its artwork, `POST /media/seek`
   jumps to an exact time, and `POST /click` presses a button in an app you allowed (Play on a Plex title
-  page that a deep link opened). With session access, play and pause go straight into the app's session. Both are off until granted over adb. See [Media sessions](#media-sessions) and
+  page that a deep link opened). With session access, play and pause go straight into the app's session. Both are off until granted, on the status screen where the TV has a screen for it (since 1.5.0) or over adb. See [Media sessions](#media-sessions) and
   [Pressing a button in an app](#pressing-a-button-in-an-app).
 - **TV control** (since 0.29.0) — `POST /launch` starts an app or opens a deep link, `POST /key` sends
   media keys (play/pause, next, …), `POST /volume` sets or steps the volume and mutes, `GET /apps` lists
@@ -699,8 +699,14 @@ Since 1.1.0 (#97, @Zlate87):
   (10.5 s while buffering, which allows a full keyframe interval, then 3 s once the player is ready). That
   happens when another app holds the hardware decoder: YouTube on a MediaTek Sony, live TV on a MediaTek
   TCL. The software attempt starts with a 500 ms buffer unless `bufferMs` is set. `false` never switches.
-- An audio error with `muted: false` retries the popup muted, and an unrecoverable video error is in
+- An audio error with `muted: false` retries the popup muted, and a video error is in
   `/state.lastPopup.mediaError`.
+- **A stream that breaks is opened again** (since 1.5.0): a camera that restarts or Wi-Fi that drops for a
+  moment no longer leaves the popup on its last picture. PiPup tries again after 1, 2, 4 and then every 8 s,
+  at most 30 times in a row, or 5 if the stream never showed a picture. A refused login (401, 403) is not
+  repeated, because cameras lock an address out after a few. An RTSP stream that goes silent is noticed after 8 s. A live stream continues live, a file where it
+  stopped; an RTSP recording that does not state its length counts as live and starts again.
+  `mediaError` keeps the last error, also after the stream came back.
 
 ```json
 { "video": { "uri": "rtsp://cam/sub", "width": 640, "softwareDecoder": true }}
@@ -1371,7 +1377,8 @@ Since 1.0.0 (#88). `/state` has a `foreground` object: the app on screen, also w
 entry). `since` is when it came to the front, in UTC. With a webhook set, a change is pushed as event
 `foreground` within about 5 seconds, while the screen is on.
 
-It takes usage access, which a TV has no settings screen for. Give it once over adb
+It takes usage access. Many TVs have no settings screen for that; where there is one, the status screen has a
+**Fix** button (since 1.5.0). Otherwise give it once over adb
 (`install.sh --apps`):
 
 ```
@@ -1493,7 +1500,7 @@ Measured on hardware:
 `/state` publishes this as `permissions.fixable`, so a controller can show a button only where it
 leads somewhere.
 
-Since 1.1.0 the status screen also has rows for **what plays** (notification-listener access, for
+Since 1.5.0 the status screen also has rows for **what plays** (notification-listener access, for
 `/media`) and **the app in front** (usage access), with a Fix button that opens the system's list of
 apps for that access — find PiPup in it and switch it on — and the adb command where the device has no
 such list; `what=usage` and `what=media` do the same from a controller. On Android 13 and up a
@@ -1647,9 +1654,9 @@ Returns the current state as JSON:
 
 Since 1.1.0 `permissions.tvListings` says whether [Watch Next](#watch-next) can be read.
 
-Since 1.1.0 `permissions` also has `media` (notification-listener access, for `/media`) and
-`notifications` (the Android 13+ notification permission; `null` below 13), and `fixable` lists
-`usage` and `media` too.
+Since 1.5.0 `permissions` also has `media` (access to what plays, for `/media`; `null` on a low-RAM
+device, where Android never gives it) and `notifications` (the Android 13+ notification permission;
+`null` below 13), and `fixable` lists `usage` and `media` too.
 
 Since 1.0.0 `foreground` is [the app in front](#the-app-in-front) (`null` without usage access),
 `permissions.usage` says whether that access is there, and `control` has `screen` and

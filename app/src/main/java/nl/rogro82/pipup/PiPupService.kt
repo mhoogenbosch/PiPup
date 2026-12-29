@@ -1656,7 +1656,7 @@ class PiPupService : Service(), WebServer.Handler {
         )
     )
 
-    /// POST /permissions/fix[?what=overlay|install|admin|accessibility|next]
+    /// POST /permissions/fix[?what=overlay|install|admin|accessibility|usage|media|next]
     ///
     /// Puts the screen that grants a permission in front of the user. An app can never
     /// grant these itself, but it can walk someone to the exact spot - which beats

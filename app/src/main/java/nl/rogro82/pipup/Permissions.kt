@@ -91,13 +91,12 @@ object Permissions {
     /// power-related grants are reported separately: they are optional.
     fun complete(context: Context): Boolean = overlay(context)
 
-    /// Notification-listener access (1.0.0, #83): what Android asks before it lists the
-    /// media sessions. Checked by package: the one listener this app has is the media one.
-    fun mediaListener(context: Context): Boolean = try {
-        NotificationManagerCompat.getEnabledListenerPackages(context).contains(context.packageName)
-    } catch (ex: Throwable) {
-        Log.e(LOG_TAG, "Cannot query listener access: ${ex.message}")
-        false
+    /// Access to what plays (/media), or null where Android never gives it: on a low-RAM
+    /// device the grant is ignored, so there is nothing to fix there.
+    fun mediaSessions(context: Context): Boolean? = when {
+        MediaSessions.hasAccess(context) -> true
+        MediaSessions.lowRam(context) -> null
+        else -> false
     }
 
     /// POST_NOTIFICATIONS (Android 13+): without it the ongoing "Service running"
@@ -123,9 +122,9 @@ object Permissions {
         }
         KEY_ACCESSIBILITY -> PiPupAccessibilityService.enabledInSettings(context)
         KEY_AUTO_START -> autoStart(context)
-        // 1.1.0: the two that were adb-only until now, and the Android 13 prompt
+        // 1.5.0 (#94): the two that were adb-only until now, and the Android 13 prompt
         KEY_USAGE -> ForegroundApp.granted(context)
-        KEY_MEDIA -> mediaListener(context)
+        KEY_MEDIA -> mediaSessions(context)
         KEY_NOTIFICATIONS -> notifications(context)
         else -> null
     }
@@ -140,8 +139,8 @@ object Permissions {
         "usage" to ForegroundApp.granted(context),
         // 1.1.0-beta.5 (#95): READ_TV_LISTINGS, for the Watch Next tile; adb only, optional
         "tvListings" to WatchNext.granted(context),
-        // 1.1.0: listener access for /media, and the Android 13+ notification permission
-        "media" to mediaListener(context),
+        // 1.5.0 (#94): access to what plays, and the Android 13+ notification permission
+        "media" to mediaSessions(context),
         "notifications" to notifications(context),
         "complete" to complete(context),
         // which of these the app can hand to the user on screen (see fixIntent)
@@ -160,6 +159,7 @@ object Permissions {
         KEY_AUTO_START -> "adb shell cmd appops set $PACKAGE android:auto_start allow"
         KEY_USAGE -> "adb shell appops set $PACKAGE GET_USAGE_STATS allow"
         KEY_MEDIA -> "adb shell cmd notification allow_listener $PACKAGE/$PACKAGE.MediaListenerService"
+        KEY_NOTIFICATIONS -> "adb shell pm grant $PACKAGE android.permission.POST_NOTIFICATIONS"
         else -> ""
     }
 
@@ -186,7 +186,7 @@ object Permissions {
             )
         }
         KEY_ACCESSIBILITY -> Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)
-        // 1.1.0: both are lists of apps, not per-package screens; the user finds PiPup in them
+        // 1.5.0 (#94): both are lists of apps, not per-package screens; the user finds PiPup in them
         KEY_USAGE -> Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS)
         KEY_MEDIA -> Intent(ACTION_NOTIFICATION_LISTENER_SETTINGS)
         else -> null
@@ -216,7 +216,7 @@ object Permissions {
     /// * a **placeholder** (Fire OS answers `CTSDummyIntentHandler`, Google TV
     ///   `frameworkpackagestubs.Stubs`) -> refuse, because a button that visibly does
     ///   nothing is worse than no button, and show the adb command instead;
-    /// * **nothing resolved** -> still try. `resolveActivity()` is a query, and queries are
+    /// * **nothing resolved** -> from Android 11 on still try (below it: no such screen). `resolveActivity()` is a query, and queries are
     ///   filtered by package visibility on Android 11+, while `startActivity()` is not - so
     ///   "I cannot see it" does not mean "it is not there". Refusing here would hide a
     ///   working button on any device whose forceQueryable list omits Settings.
@@ -225,7 +225,8 @@ object Permissions {
     private fun opFor(key: String): String? = when (key) {
         KEY_OVERLAY -> "android:system_alert_window"
         KEY_INSTALL -> "android:request_install_packages"
-        KEY_USAGE -> "android:get_usage_stats"
+        // Not usage access: "ignored" is what the settings screen itself writes when someone
+        // switches it off there, so it says nothing about the device blocking it.
         else -> null
     }
 
@@ -245,6 +246,7 @@ object Permissions {
         // TCL: the screen opens, the toggle does not stick), so do not offer a button
         // that leads nowhere - callers fall back to showing the adb command.
         if (opBlocked(context, key)) return null
+        if (key == KEY_MEDIA && MediaSessions.lowRam(context)) return null
         val intent = rawIntent(context, key) ?: return null
         val resolved = resolvedActivity(context, intent)
         // "Nothing resolved" is only ambiguous from Android 11 on, where package visibility
@@ -425,7 +427,7 @@ object Permissions {
     const val KEY_ADMIN = "admin"
     const val KEY_ACCESSIBILITY = "accessibility"
     const val KEY_AUTO_START = "autoStart"
-    /// 1.1.0: usage access (the app in front), listener access (what plays) and the
+    /// 1.5.0 (#94): usage access (the app in front), listener access (what plays) and the
     /// Android 13+ notification permission
     const val KEY_USAGE = "usage"
     const val KEY_MEDIA = "media"
