@@ -173,8 +173,8 @@ connection open.
   0.30.1 not when Home Assistant installs the updates by itself: ha-pipup ≥ 1.30.2 with automatic
   updates on says so in a request header, and `/state.update.haManaged` shows it), exposes
   `update` in `/state`, and accepts `POST /update` to trigger the update (used by the Home Assistant
-  integration's update entity). Android only accepts an APK signed with the same key, so a tampered
-  download can never replace the app. On **Android 12+** the self-update is silent; on older devices the
+  integration's update entity). PiPup only installs an APK of itself (since 1.4.1), and Android only
+  accepts one signed with the same key, so a tampered download can never replace the app. On **Android 12+** the self-update is silent; on older devices the
   system shows its install confirmation on the TV, which someone has to accept with the remote (see the
   limitation below) — unless Home Assistant installs over ADB instead: ha-pipup ≥ 1.29.0 can, and
   ≥ 1.30.0 also does it by itself at night ([Advanced install](https://github.com/mhoogenbosch/ha-pipup#built-in-advanced-install-1290)). Grant the install permission once (survives updates, not reinstalls):
@@ -509,7 +509,10 @@ trust boundary the network itself.
   no password, camera or wipe policies — so the worst an attacker gains is a TV that goes to standby.
 - Since 0.24.0 `/settings` is on the same port. Anyone on the LAN can point the push webhook at
   their own host (and so read every later state change) or change the update source. The update
-  source cannot install a foreign app: Android only accepts an update signed with PiPup's own key.
+  source cannot install a foreign app: since 1.4.1 PiPup only installs an APK with its own package name,
+  and Android only accepts that when it is signed with PiPup's own key.
+- Since 1.4.1 a request from a web page (one with an `Origin` header) is refused with a 403, so a site you
+  visit in a browser at home cannot use this API. Controllers such as Home Assistant send no such header.
 - Since 0.29.0 the port also takes `/launch`, `/key` and `/volume`: anyone on the LAN can start an app,
   pause what is playing or change the volume — what a guest with the remote can do, no more. `/launch`
   only starts apps and links; it cannot install, grant or change anything.
@@ -1590,8 +1593,8 @@ Two more keys:
 - `updateSource`: `github:<owner>/<repo>` (default `github:mhoogenbosch/PiPup`), or an `http(s)` folder
   URL holding `releases.json` (GitHub's `/releases` answer saved as is) and the APKs under their
   release names. The first release that is neither draft nor prerelease wins. Empty resets to the
-  default. A different source cannot slip in a foreign app: Android only installs an update signed
-  with the same key as the installed PiPup.
+  default. A different source cannot slip in a foreign app: PiPup only installs an APK with its own
+  package name (since 1.4.1), signed with the same key as the installed PiPup.
 
 Like the rest of the API, `/settings` has no authentication: anything on the LAN can change it. Keep
 the TVs on a network you trust.

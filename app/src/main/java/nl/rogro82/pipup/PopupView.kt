@@ -38,6 +38,7 @@ import androidx.media3.exoplayer.rtsp.RtspMediaSource
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import com.bumptech.glide.Glide
 import com.bumptech.glide.load.engine.DiskCacheStrategy
+import com.bumptech.glide.load.resource.bitmap.DownsampleStrategy
 import com.bumptech.glide.request.target.CustomTarget
 import com.bumptech.glide.request.transition.Transition
 
@@ -66,6 +67,22 @@ sealed class PopupView(context: Context, val popup: PopupProps) : LinearLayout(c
     /// silently); if the stream never paints the poster simply stays — a snapshot from
     /// seconds ago beats an empty frame, so there is deliberately no timeout.
     protected var mPoster: ImageView? = null
+    /// What Glide loads the poster into. Kept until it is cleared: clearing the ImageView does
+    /// nothing, the load does not go through it (1.4.1).
+    private var mPosterTarget: CustomTarget<android.graphics.Bitmap>? = null
+
+    /// The web page's process crashed or was killed by Android (1.4.1): the service takes this
+    /// popup down. Unanswered, Android ends the whole app.
+    var onRendererGone: (() -> Unit)? = null
+    protected var mRendererGone = false
+
+    protected fun rendererGone(): Boolean {
+        Log.w(LOG_TAG, "the web page's process is gone")
+        mRendererGone = true
+        try { onMediaError?.invoke("web page crashed") } catch (_: Throwable) {}
+        try { onRendererGone?.invoke() } catch (_: Throwable) {}
+        return true
+    }
 
     /// "Live" pill over the stream area, hidden until the first frame renders.
     protected var mLiveBadge: TextView? = null
@@ -147,9 +164,10 @@ sealed class PopupView(context: Context, val popup: PopupProps) : LinearLayout(c
         frame.addView(iv, params)   // added after the stream view => drawn on top
         mPoster = iv
         try {
-            Glide.with(context).asBitmap().load(url)
-                .diskCacheStrategy(DiskCacheStrategy.NONE).skipMemoryCache(true)
-                .into(object : CustomTarget<android.graphics.Bitmap>() {
+            // 1.4.1: a camera's full-size snapshot (2560x1920 is 20 MB) is scaled down to fit
+            // the screen while it is decoded; smaller ones keep their size
+            val screen = context.resources.displayMetrics
+            val target = object : CustomTarget<android.graphics.Bitmap>() {
                     override fun onResourceReady(resource: android.graphics.Bitmap, transition: Transition<in android.graphics.Bitmap>?) {
                         if (mPoster !== iv) return   // already handed over / destroyed
                         iv.setImageBitmap(resource)
@@ -161,7 +179,13 @@ sealed class PopupView(context: Context, val popup: PopupProps) : LinearLayout(c
                     override fun onLoadFailed(errorDrawable: android.graphics.drawable.Drawable?) {
                         Log.w(LOG_TAG, "poster failed to load: $url")
                     }
-                })
+                }
+            mPosterTarget = target
+            Glide.with(context).asBitmap().load(url)
+                .diskCacheStrategy(DiskCacheStrategy.NONE).skipMemoryCache(true)
+                .override(screen.widthPixels, screen.heightPixels)
+                .downsample(DownsampleStrategy.CENTER_INSIDE)
+                .into(target)
         } catch (_: Throwable) {}
     }
 
@@ -178,8 +202,8 @@ sealed class PopupView(context: Context, val popup: PopupProps) : LinearLayout(c
         val iv = mPoster ?: return
         mPoster = null
         iv.animate().alpha(0f).setDuration(150).withEndAction {
-            try { Glide.with(context).clear(iv) } catch (_: Throwable) {}
             (iv.parent as? ViewGroup)?.removeView(iv)
+            clearPosterTarget()
         }.start()
     }
 
@@ -196,11 +220,16 @@ sealed class PopupView(context: Context, val popup: PopupProps) : LinearLayout(c
     }
 
     protected fun destroyPoster() {
-        mPoster?.let { iv ->
-            try { Glide.with(context).clear(iv) } catch (_: Throwable) {}
-            iv.setImageDrawable(null)
-        }
+        mPoster?.setImageDrawable(null)
         mPoster = null
+        clearPosterTarget()
+    }
+
+    /// Stops a poster that is still loading and gives its bitmap back.
+    private fun clearPosterTarget() {
+        val target = mPosterTarget ?: return
+        mPosterTarget = null
+        try { Glide.with(context).clear(target) } catch (_: Throwable) {}
     }
 
     private var mProgressTicker: Runnable? = null
@@ -1023,6 +1052,9 @@ sealed class PopupView(context: Context, val popup: PopupProps) : LinearLayout(c
                     allowContentAccess = false
                 }
                 webViewClient = object : WebViewClient() {
+                    override fun onRenderProcessGone(view: WebView?, detail: android.webkit.RenderProcessGoneDetail?): Boolean =
+                        rendererGone()
+
                     // First visible paint of the page (deliberately NOT onPageFinished:
                     // that never fires for an MJPEG stream). For a plain page (MJPEG,
                     // snapshot) this IS the first image — but a page that hosts a <video>
@@ -1107,7 +1139,7 @@ sealed class PopupView(context: Context, val popup: PopupProps) : LinearLayout(c
             destroyPoster()
             try {
                 mWebView?.apply {
-                    loadUrl("about:blank")
+                    if (!mRendererGone) loadUrl("about:blank")
                     destroy()
                 }
                 mWebView = null
@@ -1141,6 +1173,10 @@ sealed class PopupView(context: Context, val popup: PopupProps) : LinearLayout(c
                     // 2026-10-08: as for web media - no local file or content access
                     allowFileAccess = false
                     allowContentAccess = false
+                }
+                webViewClient = object : WebViewClient() {
+                    override fun onRenderProcessGone(view: WebView?, detail: android.webkit.RenderProcessGoneDetail?): Boolean =
+                        rendererGone()
                 }
                 // The page reports through document.title, like the web watcher.
                 webChromeClient = object : android.webkit.WebChromeClient() {
@@ -1188,8 +1224,10 @@ sealed class PopupView(context: Context, val popup: PopupProps) : LinearLayout(c
             try {
                 mWebView?.apply {
                     // closes the peer connection, so go2rtc drops the consumer at once
-                    evaluateJavascript("window.__pipupStop && window.__pipupStop()", null)
-                    loadUrl("about:blank")
+                    if (!mRendererGone) {
+                        evaluateJavascript("window.__pipupStop && window.__pipupStop()", null)
+                        loadUrl("about:blank")
+                    }
                     destroy()
                 }
                 mWebView = null
@@ -1221,6 +1259,10 @@ sealed class PopupView(context: Context, val popup: PopupProps) : LinearLayout(c
                     mixedContentMode = WebSettings.MIXED_CONTENT_COMPATIBILITY_MODE
                     allowFileAccess = false
                     allowContentAccess = false
+                }
+                webViewClient = object : WebViewClient() {
+                    override fun onRenderProcessGone(view: WebView?, detail: android.webkit.RenderProcessGoneDetail?): Boolean =
+                        rendererGone()
                 }
                 webChromeClient = object : android.webkit.WebChromeClient() {
                     override fun onConsoleMessage(msg: android.webkit.ConsoleMessage?): Boolean {
@@ -1265,8 +1307,10 @@ sealed class PopupView(context: Context, val popup: PopupProps) : LinearLayout(c
             try {
                 mWebView?.apply {
                     // closes every peer connection, so go2rtc drops the consumers at once
-                    evaluateJavascript("window.__pipupStop && window.__pipupStop()", null)
-                    loadUrl("about:blank")
+                    if (!mRendererGone) {
+                        evaluateJavascript("window.__pipupStop && window.__pipupStop()", null)
+                        loadUrl("about:blank")
+                    }
                     destroy()
                 }
                 mWebView = null
@@ -1283,12 +1327,18 @@ sealed class PopupView(context: Context, val popup: PopupProps) : LinearLayout(c
         /// header, because fetch() refuses a URL that carries them.
         fun whepPage(media: PopupProps.Media.Whep): String {
             val (url, credentials) = splitUrlCredentials(media.uri)
-            return WHEP_PAGE
-                .replace("__URL__", org.json.JSONObject.quote(url))
-                .replace("__CREDENTIALS__", credentials?.let { org.json.JSONObject.quote(it) } ?: "null")
-                .replace("__MUTED__", if (media.muted) "true" else "false")
-                .replace("__BG__", if (media.transparent) "transparent" else "#000")
+            return fillPage(WHEP_PAGE, mapOf(
+                "__URL__" to org.json.JSONObject.quote(url),
+                "__CREDENTIALS__" to (credentials?.let { org.json.JSONObject.quote(it) } ?: "null"),
+                "__MUTED__" to (if (media.muted) "true" else "false"),
+                "__BG__" to (if (media.transparent) "transparent" else "#000")
+            ))
         }
+
+        /// Fills every placeholder in one pass, so a value that happens to hold the name of
+        /// another placeholder stays as it is (1.4.1).
+        internal fun fillPage(page: String, values: Map<String, String>): String =
+            Regex(values.keys.joinToString("|") { Regex.escape(it) }).replace(page) { values.getValue(it.value) }
 
         /// The camera-wall page (0.29.0). The tiles go in as one JSON array (JSONArray
         /// quoting), never spliced raw into the script. Credentials in a tile's URL are sent
@@ -1427,6 +1477,8 @@ video{width:100%;height:100%;object-fit:contain;background:__BG__}</style></head
       });
     });
   }
+  v.addEventListener('loadedmetadata', function(){ lg('loadedmetadata'); });
+  v.addEventListener('playing', function(){ lg('playing'); });
   function connect(){
     if (stopped) return;
     if (!window.RTCPeerConnection){ err('no WebRTC in this WebView'); return; }
@@ -1448,8 +1500,6 @@ video{width:100%;height:100%;object-fit:contain;background:__BG__}</style></head
     };
     lg('connect');
     p.oniceconnectionstatechange = function(){ lg('ice ' + p.iceConnectionState); };
-    v.addEventListener('loadedmetadata', function(){ lg('loadedmetadata'); });
-    v.addEventListener('playing', function(){ lg('playing'); });
     p.createOffer().then(function(o){ lg('offer'); return p.setLocalDescription(o); })
       .then(function(){ return gathered(p); })
       .then(function(){ lg('gathered ' + p.iceGatheringState); })

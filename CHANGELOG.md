@@ -9,6 +9,38 @@ full story (English and Dutch) and the APK.
 
 ## [Unreleased]
 
+## [v1.4.1-beta.1] — 2026-12-29 (test release: smoother popups, fixes from a full review)
+A **prerelease**. Works with ha-pipup 2.2.0; nothing to change in your automations. The fixes come from a
+review of the whole app.
+### Changed
+- **Requests from a web page are refused** (403): the API is for controllers on your network, such as Home
+  Assistant. A page of your own that calls PiPup from JavaScript in a browser no longer works; let Home
+  Assistant or another controller make the call.
+- **The updater installs only PiPup itself**, checked on the package name besides the signing key, and
+  refuses a download of unreasonable size.
+- A poster larger than the screen is scaled down to fit it, also with `posterMode: center`. An uploaded
+  image is kept at up to 2048 pixels, or twice `imageWidth` if that is more (was 4096).
+### Fixed
+- **Popup animations dropped frames** while PiPup reported to Home Assistant. Measured on a Fire TV Stick:
+  with two popups shortly after each other the first one's animation hitched every time; with the report
+  built on a thread of its own, as now, in 2 of 12.
+- **A video or page could keep running without a popup** when its window was refused (no overlay
+  permission): sound without a picture, out of reach of `/cancel`.
+- **A crashed web page took the whole app down** on Android 8 and later. Now only that popup is removed
+  (reason `web_page_crashed`).
+- **`/launch` answered "launched" while Android had blocked it** (Android 10 and later, without the overlay
+  permission): now a 501 that says what is missing.
+- **The `home` and `back` keys needed Android 9** for no reason; with the accessibility service on they now
+  work on Android 6 to 8.1 too.
+- A poster that is still loading is stopped with its popup, and its memory is freed.
+- A new release is announced only once its APK is there.
+- `/sound` answers 200 instead of 500 when the sound is still queued; a chunked request body is refused at
+  once instead of after 5 seconds; `/media/seek?by=+10000` works with an unescaped plus.
+- `/permissions/fix?what=next` no longer opens the second screen-off route when the first one works.
+- `/state`: `firstFrameMs` and `mediaError` are always those of the last popup, and PiPup's invisible
+  microphone screen is no longer reported as the app in front.
+- The status screen's last English lines are in Dutch on a Dutch TV.
+
 ## [v1.4.0] — 2026-12-28 (a start popup behind the icon; a sound without a popup)
 The stable release of 1.4.0-beta.1 (below), with the same code. Works with ha-pipup 2.2.0; nothing to
 change in your automations.

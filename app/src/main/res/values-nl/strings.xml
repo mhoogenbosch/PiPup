@@ -33,4 +33,11 @@
     <string name="update_failed_title">PiPup-update mislukt</string>
     <string name="permission_install_blocked">Deze tv blokkeert het aanzetten via het instellingenscherm. Ken het toe via adb:</string>
     <string name="permission_overlay_blocked">Deze tv blokkeert het aanzetten via het instellingenscherm. Ken het toe via adb:</string>
+    <string name="status_service_unreachable">Dienst draait niet — open de app opnieuw of herstart het apparaat</string>
+    <string name="status_last_popup">Laatste popup</string>
+    <string name="status_no_popups_yet">Nog geen popups ontvangen</string>
+    <string name="status_ha_pipup_ok">ha-pipup %1$s ✓ actueel</string>
+    <string name="status_ha_pipup_behind">ha-pipup %1$s — update beschikbaar: %2$s</string>
+    <string name="status_ha_pipup_too_old">ha-pipup %1$s is te oud voor deze app — installeer %2$s of nieuwer</string>
+    <string name="status_ha_pipup_recommended">aanbevolen ha-pipup: %1$s (nog geen integratie gezien)</string>
 </resources>

@@ -136,7 +136,7 @@ object Permissions {
         KEY_ADMIN -> "adb shell dpm set-active-admin $PACKAGE/.AdminReceiver"
         KEY_ACCESSIBILITY ->
             "adb shell settings put secure enabled_accessibility_services " +
-                    "<huidige waarde>:$PACKAGE/$PACKAGE.PiPupAccessibilityService"
+                    "<current value>:$PACKAGE/$PACKAGE.PiPupAccessibilityService"
         KEY_AUTO_START -> "adb shell cmd appops set $PACKAGE android:auto_start allow"
         else -> ""
     }
@@ -275,9 +275,16 @@ object Permissions {
     }
 
     /// First permission that is missing and has an on-screen route, if any.
-    fun firstMissing(context: Context): String? = FIXABLE_KEYS.firstOrNull {
-        granted(context, it) == false && fixIntent(context, it) != null
-    }
+    fun firstMissing(context: Context): String? =
+        neededKeys(PowerController.sleepMethod(context) != null).firstOrNull {
+            granted(context, it) == false && fixIntent(context, it) != null
+        }
+
+    /// The permissions `what=next` walks through. Device admin and accessibility are two
+    /// routes to the same thing (screen off): with one of them working, the other is not
+    /// missing (1.4.1).
+    internal fun neededKeys(canSleep: Boolean): List<String> =
+        if (canSleep) FIXABLE_KEYS - setOf(KEY_ADMIN, KEY_ACCESSIBILITY) else FIXABLE_KEYS
 
 
     /// Everything a remote helper needs to see why a fix button did or did not appear,
@@ -374,8 +381,12 @@ object Permissions {
     /// overlay permission is missing is exactly the case where its own settings screen
     /// cannot be opened. Worse, a blocked launch does not throw; it is silently dropped.
     /// So this is checked up front instead of pretending the request succeeded.
+    ///
+    /// 1.4.1: an app whose accessibility service is connected is exempt as well, and before
+    /// Android 10 there is no such rule.
     fun canLaunchActivity(context: Context): Boolean =
-        activityVisible || overlay(context)
+        Build.VERSION.SDK_INT < Build.VERSION_CODES.Q || activityVisible || overlay(context) ||
+            PiPupAccessibilityService.connected() || PiPupControlService.connected()
 
     const val KEY_OVERLAY = "overlay"
     const val KEY_INSTALL = "install"

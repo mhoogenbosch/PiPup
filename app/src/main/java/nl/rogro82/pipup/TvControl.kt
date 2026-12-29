@@ -128,6 +128,13 @@ object TvControl {
         }
         intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_RESET_TASK_IF_NEEDED)
 
+        // 1.4.1: Android 10+ drops a start from the background without an error, so this used
+        // to answer "launched" while nothing opened. Said before the TV is woken for nothing.
+        // A connected media listener may be an exemption too, so then the start is tried.
+        if (!Permissions.canLaunchActivity(context) && !MediaSessions.hasAccess(context)) {
+            return Result(false, 501, Permissions.BLOCKED_ERROR)
+        }
+
         // 0.32.0-beta.3: "woke" only when the screen really came on (within 3 s); the
         // attempt alone said yes on a TCL whose screen stayed off. The app is opened either
         // way, and the answer's screenOn tells the caller to wake it another way (adb).
@@ -156,7 +163,7 @@ object TvControl {
 
     // ---------------------------------------------------------------- keys
 
-    fun globalKeysAvailable(): Boolean = PiPupAccessibilityService.available()
+    fun globalKeysAvailable(): Boolean = PiPupAccessibilityService.connected()
 
     /// D-pad and OK (1.1.0, #95): Android 13+ and either accessibility service of PiPup on -
     /// the screen-off one, or the control service (a global action reads nothing on screen).
