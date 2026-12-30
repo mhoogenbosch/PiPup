@@ -222,14 +222,15 @@ foreach ($device in $Devices) {
     }
     Write-Ok "installed $(Split-Path $Apk -Leaf)"
 
-    # The two app-ops that a reinstall resets and the app cannot set itself.
-    adb -s $target shell "appops set $Package SYSTEM_ALERT_WINDOW allow" | Out-Null
+    # The two app-ops that a reinstall resets and the app cannot set itself. --user 0:
+    # without it appops takes the profile on screen, a kids profile for instance (#126).
+    adb -s $target shell "appops set --user 0 $Package SYSTEM_ALERT_WINDOW allow" | Out-Null
     Write-Ok 'overlay permission granted'
-    adb -s $target shell "appops set $Package REQUEST_INSTALL_PACKAGES allow" | Out-Null
+    adb -s $target shell "appops set --user 0 $Package REQUEST_INSTALL_PACKAGES allow" | Out-Null
     Write-Ok 'self-update permission granted'
 
     # TCL only; every other brand answers "Unknown operation string", which is fine.
-    $autostart = (adb -s $target shell "cmd appops set $Package android:auto_start allow" 2>&1) -join ' '
+    $autostart = (adb -s $target shell "cmd appops set --user 0 $Package android:auto_start allow" 2>&1) -join ' '
     if ($autostart -match 'Unknown operation string') {
         Write-Host '  .  no vendor auto-start op on this device (normal outside TCL)'
     } else {
@@ -286,7 +287,7 @@ foreach ($device in $Devices) {
 
     # 1.0.0 (#88): usage access, for `foreground` in /state. A TV has no screen for it.
     if ($Apps) {
-        adb -s $target shell "appops set $Package GET_USAGE_STATS allow" | Out-Null
+        adb -s $target shell "appops set --user 0 $Package GET_USAGE_STATS allow" | Out-Null
         Write-Host '  - usage access requested (verifying below)'
     }
 

@@ -274,8 +274,8 @@ started from the background (see below) — there the app has to come up in the 
 ```
 adb connect <tv-ip>:5555
 adb install -r PiPup.apk
-adb shell appops set nl.rogro82.pipup SYSTEM_ALERT_WINDOW allow
-adb shell appops set nl.rogro82.pipup REQUEST_INSTALL_PACKAGES allow
+adb shell appops set --user 0 nl.rogro82.pipup SYSTEM_ALERT_WINDOW allow
+adb shell appops set --user 0 nl.rogro82.pipup REQUEST_INSTALL_PACKAGES allow
 ```
 
 The overlay permission has no settings UI on Android TV, and the install permission is what lets the
@@ -284,9 +284,15 @@ shell/system territory), which is why they are handed out over adb — and why `
 **resets them**, so they have to be granted again after every install. `/state` and the status screen
 on the TV show whether the overlay permission is currently in place.
 
-If you have the original Play Store version installed you need to uninstall that first (different
-signature, same application id).
+`--user 0` gives them to the TV's main profile, where PiPup runs. Without it, `appops` uses the profile that is on
+screen at that moment, so a grant given while a kids profile is in front would not reach PiPup.
+
 </details>
+
+**Another PiPup on the TV?** The original from the Play Store and other versions of PiPup have the same name and
+application id, but another signature. Uninstall that one first (Settings → Apps → PiPup); Android does not install
+this app over it. With Home Assistant, ha-pipup (≥ 2.3.0b1) shows a
+[repair](https://github.com/mhoogenbosch/ha-pipup#another-pipup-app-on-the-tv) when a TV runs another one.
 
 _After installation or updating, open the application once (or reboot the TV) to make sure the
 background service is running._ Starting the service without bringing the app to the foreground
@@ -342,7 +348,7 @@ is on, so grant the op over adb instead (note the internal name `android:auto_st
 name `APP_AUTO_START` is not accepted):
 
 ```
-adb shell cmd appops set nl.rogro82.pipup android:auto_start allow
+adb shell cmd appops set --user 0 nl.rogro82.pipup android:auto_start allow
 adb shell dumpsys deviceidle whitelist +nl.rogro82.pipup
 ```
 
@@ -1334,7 +1340,7 @@ It takes usage access. Many TVs have no settings screen for that; where there is
 (`install.sh --apps`):
 
 ```
-adb shell appops set nl.rogro82.pipup GET_USAGE_STATS allow
+adb shell appops set --user 0 nl.rogro82.pipup GET_USAGE_STATS allow
 ```
 
 Without it `foreground` is `null` and `/state.permissions.usage` is `false`. PiPup reads only which
@@ -1517,7 +1523,7 @@ Since 0.9.0, and the first thing to attach to a bug report — no adb or logcat 
       "resolvedActivity": "com.android.tv.settings.device.apps.specialaccess.SystemAlertActivity",
       "placeholder": false,
       "fixable": true,
-      "adb": "adb shell appops set nl.rogro82.pipup SYSTEM_ALERT_WINDOW allow"
+      "adb": "adb shell appops set --user 0 nl.rogro82.pipup SYSTEM_ALERT_WINDOW allow"
     }
   },
   "lastFix": { "what": "overlay", "ok": false, "activity": null, "error": "…", "secondsAgo": 42 }
@@ -1588,6 +1594,7 @@ Returns the current state as JSON:
 {
   "app": "PiPup",
   "version": "0.7.0",
+  "source": "mhoogenbosch/PiPup",
   "id": "6f1f9c1e-4a3f-4a44-9d2c-6f1f9c1e4a3f",
   "name": "FireTV Veranda",
   "visible": true,
@@ -1612,6 +1619,10 @@ Returns the current state as JSON:
   }
 }
 ```
+
+Since 1.5.1-beta.1 `source` says which PiPup this is: always `mhoogenbosch/PiPup`, also with another update source.
+ha-pipup uses it to recognize another version of PiPup on the same port. Building your own version from this code?
+Give it a `source` of its own.
 
 Since 1.1.0 `permissions.tvListings` says whether [Watch Next](#watch-next) can be read.
 
@@ -1670,7 +1681,7 @@ the work is done; progress and the last error are in `/state.update`.
   is what `install.sh` and [ha-pipup's Advanced install](https://github.com/mhoogenbosch/ha-pipup#advanced-install)
   do.
 - The app needs the install permission once; it survives updates, not reinstalls:
-  `adb shell appops set nl.rogro82.pipup REQUEST_INSTALL_PACKAGES allow`
+  `adb shell appops set --user 0 nl.rogro82.pipup REQUEST_INSTALL_PACKAGES allow`
 - PiPup only installs an APK of itself (1.4.1), and Android only accepts one signed with the same key, so a tampered
   download cannot replace the app.
 - Where it looks, and whether it looks at all, is in [Settings](#settings) (`updateSource`, `updateChecks`).

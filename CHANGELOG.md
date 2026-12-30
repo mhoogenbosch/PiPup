@@ -8,6 +8,16 @@ Every version below has a [GitHub release](https://github.com/mhoogenbosch/PiPup
 full story (English and Dutch) and the APK.
 
 ## [Unreleased]
+
+## [v1.5.1-beta.1] — 2026-12-30 (test release: grants for the main profile, and the app says who it is)
+A **prerelease**. Nothing to change in your automations. Goes with ha-pipup 2.3.0b1, and works with 2.2.0.
+### Added
+- **`source` in `/state`**: always `mhoogenbosch/PiPup`. ha-pipup (≥ 2.3.0b1) uses it to tell this app from
+  another PiPup on the same port, and shows a repair for the other one.
+### Fixed
+- **Permissions given over adb could land in the wrong profile** (#126, found by @Nazze): `install.sh`,
+  `install.ps1` and the commands PiPup shows now pass `--user 0`. Without it, `appops` uses the profile on
+  screen, for instance a Google TV kids profile.
 ### Docs
 - Readme: a new layout, with contents, a short list of what the app can do instead of the long one, a table of
   all endpoints, and sections of their own for `/sound` and `/update`. Old links keep working.

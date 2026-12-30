@@ -249,15 +249,16 @@ for device in "${DEVICES[@]}"; do
     fi
     ok "installed $(basename "$APK")"
 
-    # The two app-ops that a reinstall resets and the app cannot set itself.
-    adb -s "$target" shell "appops set $PACKAGE SYSTEM_ALERT_WINDOW allow" >/dev/null 2>&1 \
+    # The two app-ops that a reinstall resets and the app cannot set itself. --user 0:
+    # without it appops takes the profile on screen, a kids profile for instance (#126).
+    adb -s "$target" shell "appops set --user 0 $PACKAGE SYSTEM_ALERT_WINDOW allow" >/dev/null 2>&1 \
         && ok "overlay permission granted" || err "could not grant SYSTEM_ALERT_WINDOW"
-    adb -s "$target" shell "appops set $PACKAGE REQUEST_INSTALL_PACKAGES allow" >/dev/null 2>&1 \
+    adb -s "$target" shell "appops set --user 0 $PACKAGE REQUEST_INSTALL_PACKAGES allow" >/dev/null 2>&1 \
         && ok "self-update permission granted" || warn "could not grant REQUEST_INSTALL_PACKAGES"
 
     # TCL only: lets Android restart the service after a low-memory kill. Every other
     # brand answers "Unknown operation string", which is fine - nothing to grant there.
-    autostart=$(adb -s "$target" shell "cmd appops set $PACKAGE android:auto_start allow" 2>&1)
+    autostart=$(adb -s "$target" shell "cmd appops set --user 0 $PACKAGE android:auto_start allow" 2>&1)
     if printf '%s' "$autostart" | grep -q 'Unknown operation string'; then
         log "  · no vendor auto-start op on this device (normal outside TCL)"
     else
@@ -319,7 +320,7 @@ for device in "${DEVICES[@]}"; do
 
     # 1.0.0 (#88): usage access, for `foreground` in /state. A TV has no screen for it.
     if [ "$GRANT_APPS" -eq 1 ]; then
-        adb -s "$target" shell "appops set $PACKAGE GET_USAGE_STATS allow" >/dev/null 2>&1 \
+        adb -s "$target" shell "appops set --user 0 $PACKAGE GET_USAGE_STATS allow" >/dev/null 2>&1 \
             && log "  · usage access requested (verifying below)" || warn "could not grant GET_USAGE_STATS"
     fi
 

@@ -1335,6 +1335,8 @@ class PiPupService : Service(), WebServer.Handler {
         val state = mutableMapOf<String, Any?>(
             "app" to "PiPup",
             "version" to BuildConfig.VERSION_NAME,
+            // 1.5.1: which PiPup this is; other forks share the package, the port and /state
+            "source" to APP_SOURCE,
             "id" to deviceId(),
             "name" to deviceName(),
             "visible" to shown.isNotEmpty(),
@@ -2126,6 +2128,10 @@ class PiPupService : Service(), WebServer.Handler {
 
     companion object {
         const val LOG_TAG = "PiPupService"
+
+        /// `source` in /state: how ha-pipup (>= 2.3.0) knows this is the app it works with.
+        /// Fixed on purpose, not the update source: that one can point to a mirror.
+        const val APP_SOURCE = "mhoogenbosch/PiPup"
         const val SERVER_PORT = 7979
         const val NSD_SERVICE_TYPE = "_pipup._tcp."
         const val PREFS_NAME = "pipup"
