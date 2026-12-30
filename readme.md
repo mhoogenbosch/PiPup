@@ -1,4 +1,4 @@
-# PiPup
+# 📺 PiPup
 
 Enhanced notifications for Android TV / Fire TV — show popups (text, images, video or live camera
 streams) on your TV from your home-automation system, for **as long as you want**.
@@ -12,25 +12,29 @@ streams) on your TV from your home-automation system, for **as long as you want*
 [mhoogenbosch/ha-pipup](https://github.com/mhoogenbosch/ha-pipup) does everything below with actions and
 entities, and finds the TV by itself. Install the app ([Installation](#installation-sideloading)), then go there.
 
-## Contents
+<a id="contents"></a>
 
-- [What it can do](#what-it-can-do)
-- [Which stream should a camera popup use?](#which-stream-should-a-camera-popup-use)
-- [Supported devices](#supported-devices)
-- [Installation](#installation-sideloading), with [TCL Google TV](#tcl-google-tvs-vendor-guard-kills-and-freezes-the-app)
-- [Security](#security)
-- [Integrating](#integrating): all endpoints, [popups](#sending-notifications), [sound](#sound-without-a-popup),
+## 🔗 Contents
+
+- ✨ [What it can do](#what-it-can-do)
+- 📷 [Which stream should a camera popup use?](#which-stream-should-a-camera-popup-use)
+- 📱 [Supported devices](#supported-devices)
+- 📦 [Installation](#installation-sideloading), with [TCL Google TV](#tcl-google-tvs-vendor-guard-kills-and-freezes-the-app)
+- 🔒 [Security](#security)
+- 🔌 [Integrating](#integrating): all endpoints, [popups](#sending-notifications), [sound](#sound-without-a-popup),
   [screen on/off](#screen-onoff), [TV control](#tv-control), [permissions](#permission-screen),
   [settings and push](#settings), [state](#state), [self-update](#self-update)
-- [Building](#building), [Credits](#credits), [Changelog](#changelog)
+- 🏗️ [Building](#building), [Credits](#credits), [Changelog](#changelog)
 
-## What it can do
+<a id="what-it-can-do"></a>
+
+## ✨ What it can do
 
 <a id="what-this-fork-adds-compared-to-rogro82pipup"></a>
 
 Everything here is added by this fork; the version says since when.
 
-**Popups**
+**💬 Popups**
 
 - [Text, image, video, web page or camera](#sending-notifications), for a while or until cancelled
   (`duration: 0`). A popup with an `id` is updated in place, without flicker.
@@ -44,7 +48,7 @@ Everything here is added by this fork; the version says since when.
 - A [start popup](#start-popup) behind PiPup's own icon (1.4.0).
 - Ends the screensaver first (0.18.0), because it can cover popups.
 
-**The TV**
+**🎮 The TV**
 
 - [Screen on and off](#screen-onoff) (0.7.0).
 - [Apps, keys and volume](#tv-control) (0.29.0), without adb.
@@ -52,13 +56,13 @@ Everything here is added by this fork; the version says since when.
   [pressing a button in an app](#pressing-a-button-in-an-app), [the app in front](#the-app-in-front) and
   [a picture of the screen](#a-picture-of-the-screen).
 
-**For the controller**
+**🔌 For the controller**
 
 - [`/state`](#state) with everything the TV knows, and a [webhook](#settings) that pushes every change (0.24.0).
 - [Found by itself](#discovery) over mDNS, with an id that stays the same on another address (0.2.5).
 - [`/notify` and `/cancel` answer](#sending-notifications) once the popup is really on or off the screen (0.17.1).
 
-**Keeping it running**
+**🛟 Keeping it running**
 
 - [A permission screen with Fix buttons](#permission-screen) on the TV (0.8.0), and installers that grant what an app
   cannot grant itself (0.7.0).
@@ -71,7 +75,9 @@ Everything here is added by this fork; the version says since when.
 
 The full history is in the [changelog](CHANGELOG.md).
 
-## Which stream should a camera popup use?
+<a id="which-stream-should-a-camera-popup-use"></a>
+
+## 📷 Which stream should a camera popup use?
 
 **Short answer: `whep` + `poster`** for anything where "now" matters (doorbell, motion), when you run
 go2rtc (stand-alone or inside Frigate):
@@ -172,7 +178,9 @@ the page's video **actually plays** (not when the page paints), and since 0.20.1
 once the page is seen to contain a `<video>`. Only a page where no video is ever found falls back to
 showing the page after 20 s.
 
-## Supported devices
+<a id="supported-devices"></a>
+
+## 📱 Supported devices
 
 **Minimum: Android 6.0.1 (API 23).** Built for Android TV / Fire TV, but since 0.14.0 it also
 installs on plain-Android devices (projectors, TV boxes) and gets a normal launcher icon there. Since 0.31.0 the
@@ -201,7 +209,9 @@ text, `/state`, `/notify`, `/cancel`, mDNS discovery, the overlay watchdog, and 
 > are version-guarded and the APK builds and runs without regression on the Android 9+ fleet, but if
 > you hit something on a 6.0.1 device please open an issue with the `/permissions/diagnose` output.
 
-## Installation (sideloading)
+<a id="installation-sideloading"></a>
+
+## 📦 Installation (sideloading)
 
 ### Prerequisite: enable ADB debugging on the TV
 
@@ -370,7 +380,9 @@ someone is watching. It is worth automating the recovery — the
 has a ready-made Home Assistant automation, including the pitfall that a `ps | grep pipup` guard
 silently defeats it (a frozen process is still listed).
 
-## Security
+<a id="security"></a>
+
+## 🔒 Security
 
 PiPup runs an embedded webserver (NanoHTTPD) on port **7979** with **no authentication**,
 and a popup's `web` media is rendered in a WebView with JavaScript and DOM storage enabled.
@@ -425,7 +437,9 @@ trust boundary the network itself.
   make a new TV show up as the old one. A new or restored TV starts clean and is discovered as a new
   device.
 
-## Integrating
+<a id="integrating"></a>
+
+## 🔌 Integrating
 
 The app listens on port **7979**. All endpoints:
 
@@ -449,7 +463,9 @@ A request from a web page (with an `Origin` header) gets a 403, see [Security](#
 
 PiPup runs an embedded webserver (NanoHTTPD) on port **7979**.
 
-### Sending notifications
+<a id="sending-notifications"></a>
+
+### 💬 Sending notifications
 
 The answer comes once the popup is on the screen and in `/state` (since 0.17.1); it does not wait for a picture or
 stream to load. A popup that cannot be built answers 500.
@@ -928,7 +944,9 @@ several popups (with their own `id`) are shown at once.
 
 Color-properties are in `[AA]RRGGBB` where the alpha channel is optional, e.g. #FFFFFF or #CCFFFFFF.
 
-### Cancelling a popup
+<a id="cancelling-a-popup"></a>
+
+### ❌ Cancelling a popup
 
 | Property      | Value            |
 | ------------- | ---------------- |
@@ -948,7 +966,9 @@ When nothing matches, the call is a no-op (HTTP 200 with an explanatory message)
 > without one leaves them up — with `duration: 0` for good — and still gets `200`. Cancel with the same
 > `id`, or with `?all=true`.
 
-### Start popup
+<a id="start-popup"></a>
+
+### 🏠 Start popup
 
 | Property      | Value                                   |
 | ------------- | --------------------------------------- |
@@ -978,7 +998,9 @@ curl -X DELETE http://<tv-ip>:7979/launcher
 - Every answer is only `{"configured": true, "id": "dashboard"}`: the popup itself is not read back, because
   its URLs can hold a password.
 
-### Sound without a popup
+<a id="sound-without-a-popup"></a>
+
+### 🔊 Sound without a popup
 
 | Property      | Value                                                  |
 | ------------- | ------------------------------------------------------ |
@@ -998,7 +1020,9 @@ curl -X POST "http://<tv-ip>:7979/sound?action=stop"
 
 HTTP 200 when it started or stopped, 400 on a volume outside 0–1 or an unknown `action`.
 
-### Screen on/off
+<a id="screen-onoff"></a>
+
+### 🌙 Screen on/off
 
 | Property      | Value                        |
 | ------------- | ---------------------------- |
@@ -1066,7 +1090,9 @@ purely so `GLOBAL_ACTION_LOCK_SCREEN` can be called, and reads nothing from your
 "power": { "canWake": true, "canSleep": true, "sleepMethod": "device_admin" }
 ```
 
-### TV control
+<a id="tv-control"></a>
+
+### 🎮 TV control
 
 Since 0.29.0. Remote-control actions without adb. Like `/power`, each call answers with what happened:
 `{"ok": true, "message": "…", …}` with HTTP 200, **404** for an app that is not installed, **501** when
@@ -1388,7 +1414,9 @@ The picture is taken by the same control service that presses buttons
 request and keeps nothing. `/state.control.screen` says whether `/screen.jpg` answers here, and
 `screenUnavailable` why not. The token itself is never reported.
 
-### Permission screen
+<a id="permission-screen"></a>
+
+### 🔑 Permission screen
 
 | Property      | Value                                                    |
 | ------------- | -------------------------------------------------------- |
@@ -1464,7 +1492,9 @@ adb and never think about it again.
 Once the overlay permission *is* granted, everything else — `install`, `accessibility` — opens fine from
 Home Assistant with the app in the background.
 
-### Diagnosing "the fix button does nothing"
+<a id="diagnosing-the-fix-button-does-nothing"></a>
+
+### 🩺 Diagnosing "the fix button does nothing"
 
 | Property      | Value                     |
 | ------------- | ------------------------- |
@@ -1509,7 +1539,9 @@ administration at all (`hasSystemFeature(FEATURE_DEVICE_ADMIN)` is false) — a 
 "not granted", and worth distinguishing because `dpm set-active-admin` reports `Success` there
 anyway.
 
-### Settings
+<a id="settings"></a>
+
+### ⚙️ Settings
 
 | Property      | Value                               |
 | ------------- | ----------------------------------- |
@@ -1541,7 +1573,9 @@ Two more keys:
 Like the rest of the API, `/settings` has no authentication: anything on the LAN can change it. Keep
 the TVs on a network you trust.
 
-### State
+<a id="state"></a>
+
+### 📊 State
 
 | Property      | Value            |
 | ------------- | ---------------- |
@@ -1618,7 +1652,9 @@ device info — all surfaced as entities by the Home Assistant integration. Sinc
 reports a stable device `id` (generated once, survives app updates) and the device `name`; since
 v0.2.6 `watchdogCleanups` counts how often the overlay watchdog had to force-remove a stale popup.
 
-### Self-update
+<a id="self-update"></a>
+
+### 🔄 Self-update
 
 | Property      | Value   |
 | ------------- | ------- |
@@ -1645,22 +1681,30 @@ the work is done; progress and the last error are in `/state.update`.
 (the oldest that can use everything in this app) and `connected` (the version that talks to it now). The status
 screen on the TV shows the same (0.21.0).
 
-### Discovery
+<a id="discovery"></a>
+
+### 📡 Discovery
 
 Since v0.2.5 the app advertises itself over mDNS/zeroconf as `_pipup._tcp` (port 7979) with TXT
 records `id` (the stable device id), `name` and `version`, enabling automatic discovery.
 
-## Building
+<a id="building"></a>
+
+## 🏗️ Building
 
 CI builds an APK on every push (see `.github/workflows/build.yml`); tagged releases get the APK
 attached automatically. Locally: JDK 17 + Android SDK 35, then `./gradlew assembleDebug`.
 
-## License
+<a id="license"></a>
+
+## 📄 License
 
 [MIT](LICENSE) for the work in this fork. The original PiPup by rogro82 was published without a
 license; its code remains his.
 
-## Credits
+<a id="credits"></a>
+
+## 🙏 Credits
 
 PiPup was originally created by [Rob Groenendijk (rogro82)](https://github.com/rogro82/PiPup); all credit for the
 original idea and implementation goes to him. Contributors to this fork:
@@ -1670,7 +1714,9 @@ see-through popups and the configurable update source (0.24.0);
 [rshadow](https://github.com/rshadow) added `posterMode` (1.0.0);
 [pelkiegr](https://github.com/pelkiegr) the camera popup look and the button style (0.28.0).
 
-## Changelog
+<a id="changelog"></a>
+
+## 📜 Changelog
 
 See [CHANGELOG.md](CHANGELOG.md) — every version also has a
 [GitHub release](https://github.com/mhoogenbosch/PiPup/releases) with the full story and the APK.
