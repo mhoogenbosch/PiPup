@@ -8,6 +8,11 @@ Every version below has a [GitHub release](https://github.com/mhoogenbosch/PiPup
 full story (English and Dutch) and the APK.
 
 ## [Unreleased]
+### Docs
+- Readme: a new layout, with contents, a short list of what the app can do instead of the long one, a table of
+  all endpoints, and sections of their own for `/sound` and `/update`. Old links keep working.
+- Readme fixes: `foreground` was missing from the webhook events, and *TV control* still said PiPup cannot see
+  which app is in front.
 
 ## [v1.5.0] — 2026-12-30 (smoother popups, video that reconnects, Fix buttons for the optional grants)
 The stable release of 1.5.0-beta.1 and 1.4.1-beta.1 (below), with the same code. There is no separate stable

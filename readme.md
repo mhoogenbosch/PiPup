@@ -3,189 +3,73 @@
 Enhanced notifications for Android TV / Fire TV — show popups (text, images, video or live camera
 streams) on your TV from your home-automation system, for **as long as you want**.
 
-> **Credits:** PiPup was originally created by [Rob Groenendijk (rogro82)](https://github.com/rogro82/PiPup).
-> This repository is a maintained fork of that project — all credit for the original idea and
-> implementation goes to him. The fork modernizes the build (AndroidX, AGP 8, Kotlin 2, targetSdk 34)
-> and adds the features below, aimed at Home Assistant use.
->
-> Contributors to this fork: [David Bebawy (davbebawy)](https://github.com/davbebawy) built several
-> popups at once, push to a webhook, see-through popups and the configurable update source (0.24.0);
-> [andrewm1205](https://github.com/andrewm1205) added the top/bottom center positions (0.22.0);
-> [rshadow](https://github.com/rshadow) added `posterMode` (1.0.0).
+> A maintained fork of [rogro82/PiPup](https://github.com/rogro82/PiPup) by Rob Groenendijk, aimed at Home
+> Assistant use. See [Credits](#credits).
 
 ![](graphics/screenshot-1.png)
 
-## What this fork adds (compared to [rogro82/PiPup](https://github.com/rogro82/PiPup))
+**Home Assistant users:** the companion integration
+[mhoogenbosch/ha-pipup](https://github.com/mhoogenbosch/ha-pipup) does everything below with actions and
+entities, and finds the TV by itself. Install the app ([Installation](#installation-sideloading)), then go there.
 
-**Since 1.0.0** PiPup covers almost everything the Android TV (ADB) integration of Home Assistant offers:
-what plays and its artwork, seeking, play/pause, the app in front and a picture of the screen, next to
-launching apps, keys, volume and screen on/off. adb is needed once, to grant access; nothing keeps an adb
-connection open.
+## Contents
 
-- **The microphone in a web popup** (since 1.3.0) — a web popup can record, for example a Home
-  Assistant voice, call or broadcast page. Off by default: it needs `RECORD_AUDIO` granted over adb and
-  the page's exact HTTPS origin on a list. See [Microphone in a web popup](#microphone-in-a-web-popup).
-- **The app in front, and a picture of the screen** (since 1.0.0) — `/state.foreground` says which app
-  is on screen, also when nothing plays (the launcher, a menu), and `GET /screen.jpg` answers a picture
-  of the screen on Android 11+. Both are off until granted over adb, and the picture also takes a token.
-  See [The app in front](#the-app-in-front) and [A picture of the screen](#a-picture-of-the-screen).
-- **What plays, and a button press** (since 1.0.0) — `GET /media` reports the playing app, title,
-  state and position in any app with a media session, `GET /media/art` its artwork, `POST /media/seek`
-  jumps to an exact time, and `POST /click` presses a button in an app you allowed (Play on a Plex title
-  page that a deep link opened). With session access, play and pause go straight into the app's session. Both are off until granted, on the status screen where the TV has a screen for it (since 1.5.0) or over adb. See [Media sessions](#media-sessions) and
-  [Pressing a button in an app](#pressing-a-button-in-an-app).
-- **TV control** (since 0.29.0) — `POST /launch` starts an app or opens a deep link, `POST /key` sends
-  media keys (play/pause, next, …), `POST /volume` sets or steps the volume and mutes, `GET /apps` lists
-  what can be launched. No adb needed, so this keeps working on TVs where adb debugging drops its grant
-  or a media-player integration's adb route broke. See [TV control](#tv-control).
-- **Camera wall** (since 0.29.0) — `media.grid` shows up to nine WHEP streams in one popup, each with its
-  own label and poster, or full screen as a wall. See [Camera wall](#camera-wall-grid).
-- **WHEP streams** (since 0.25.0) — `media.whep` plays a WebRTC stream straight from a WHEP endpoint
-  (go2rtc `/api/webrtc?src=…`), about a second faster and far steadier than go2rtc's player page.
-  See [Which stream should a camera popup use?](#which-stream-should-a-camera-popup-use).
-- **Several popups at once** (since 0.24.0) — each popup `id` is its own window, so a doorbell camera
-  and a waste reminder can stand side by side. `/state.popups` lists them in stack order,
-  `/cancel?all=true` clears the screen. See [Cancelling a popup](#cancelling-a-popup).
-- **Push instead of poll** (since 0.24.0) — `POST /settings?webhook=<url>` makes the app POST its
-  `/state` plus an `event` (`popup_shown`, `popup_removed`, `screen_off`, …) on every change, so a
-  controller knows within milliseconds instead of at its next poll. See [Settings](#settings).
-- **See-through popups** (since 0.24.0) — `opacity` (0..1) on any popup, and `transparent: true` on
-  web media so a page with a transparent body floats over live TV.
-- **Update source and switch** (since 0.24.0) — the release check can be switched off for TVs without
-  internet, or pointed at another GitHub repo or a LAN folder with `releases.json`.
-- **Indefinite popups** — `duration: 0` (or negative) shows a popup until it is cancelled or replaced,
-  e.g. show a camera stream for exactly as long as there is motion.
-- **Popup `id` + update-in-place** — re-sending a notify with the same `id` and content only reschedules
-  the removal timer without rebuilding the view, so a video/web stream keeps playing without flicker.
-- **Companion-version panel** (since 0.21.0) — `/state` carries a `haPipup` object: `recommended`
-  (the latest [ha-pipup](https://github.com/mhoogenbosch/ha-pipup) release, fetched with the hourly
-  update check — never maintained by hand), `minimum` (oldest integration that can drive this app's
-  full API, a build-time constant) and `connected` (what actually talks to us: ha-pipup ≥ 1.18.0
-  announces itself with an `X-HA-PiPup-Version` header on every request, including the 15s `/state`
-  poll). The app's own status screen shows the same line: ✓ up to date, update available, or too old.
-- **`/state` endpoint** — popup visibility, screen on/off (`screenOn`, since 0.2.3), popup counter,
-  uptime, device info and a **stable device id** (since 0.2.5).
-- **`/cancel`** (existed upstream but undocumented) with optional selective `?id=`.
-- **`/notify` and `/cancel` answer once `/state` reflects the change** (since 0.17.1) — a `200` means the
-  popup is on (or off) screen, so a client may read `/state` straight after the call. The reply waits for
-  the view, not for its media to load. A popup that fails to build answers `500`.
-- **Muted media** (since 0.2.4) — `muted: true` on video/web media plays without audio, so a popup
-  never claims audio focus (audio in a popup can freeze video playback on some devices).
-- **Text-to-speech** (since 0.2.5) — a `tts` field speaks a text on the TV when the popup appears,
-  with optional `ttsLanguage` (BCP-47).
-- **mDNS/zeroconf discovery** (since 0.2.5) — the app advertises `_pipup._tcp` with a stable device
-  id, so clients (like the Home Assistant integration) find TVs automatically and follow them across
-  DHCP address changes.
-- **Overlay watchdog** (since 0.2.6) — popup removal is guarded step-by-step and a 30s consistency
-  check force-removes any overlay left behind by a failed teardown, so a popup can no longer stay
-  on screen after its dismiss. `/state` reports `watchdogCleanups` so you can see if it ever fired.
-- **Buttons on the popup** (since 0.3.0) — `buttons: [{id, label}]` renders remote-operable buttons:
-  the overlay only becomes focusable when buttons are present (it never steals the remote
-  otherwise), **OK** activates (POST `{popup, button, label, device, name}` to the `callback` URL
-  and dismiss), **BACK** dismisses without an action. Since 1.2.0 `buttonsKeepOpen` (or `keepOpen` per
-  button) leaves the popup and its live feed on screen after a press, and more than three buttons go on
-  several rows (#106).
-- **Countdown bar** (since 0.3.0) — `showProgress: true` runs a bar down over a finite duration. Since 1.0.0
-  it runs on the clock, so the TV's animation speed (developer options) no longer shortens it.
-- **A clock that ticks on the TV** (since 1.1.0) — `{clock}` in `title` or `message` with
-  `clock: {seconds, running}` shows a running time that the app advances every second between your
-  updates, and stops by itself when the updates stop.
-- **Urgency presets** (since 0.3.0) — `urgency: info|warning|critical` adds a blue/orange/red border.
-- **Custom border styling** (since 0.7.0) — `borderColor`, `borderWidth` and `cornerRadius` style the
-  popup frame yourself; each field overrides its part of the `urgency` preset, so the preset stays a
-  shorthand and `borderWidth: 0` switches its border off again. Also available on uploaded snapshots
-  (multipart), which previously ignored `urgency` and `showProgress` entirely.
-- **Icon beside the text** (since 0.13.0) — an optional `icon` (image URL) shown next to the
-  title/message, notification-style, with `iconPosition` (`left`/`right`) and `iconWidth`.
-- **Seen over the screensaver** (since 0.18.0) — when the TV's screensaver / ambient mode is showing, the
-  app ends it before showing the popup (the same wake path as `/power`), because on several Android
-  builds the dream layer covers app overlays and Android 12+ lets it hide them. `dismissScreensaver: false`
-  keeps the screensaver; `/state.dreaming` reports the current state.
-- **Compact buttons** (since 0.19.0) — `buttonSize` (sp) scales button text and padding together, so a
-  popup with buttons can be small; omit it for the classic look.
-- **Entrance/exit animations** (since 0.19.0) — `animation: fade | slide_left | slide_right | slide_top |
-  slide_bottom`, played when the popup is built and again (reversed) when it expires naturally. An
-  update-in-place never re-animates, and replace/`/cancel` still remove instantly.
-- **Start popup** (since 1.4.0) — `POST /launcher` saves one popup that a tap on PiPup's icon shows instead
-  of the status screen. See [Start popup](#start-popup).
-- **Notification sound** (since 0.18.0) — `sound: "default"` plays a built-in chime when a popup is newly
-  shown, or give a URL to your own clip; `soundVolume` (0–1). Not replayed on an update-in-place.
-- **Sound without a popup** (since 1.4.0) — `POST /sound?sound=default&soundVolume=0.8` plays the built-in chime
-  without adding, replacing or refreshing any popup. Use `POST /sound?action=stop` to stop it. A custom
-  audio URL can be passed as `sound` just like it can on `/notify`.
-- **Poster** (since 0.17.0) — an optional `poster` (image URL) on `video` and `web` media: a still
-  (e.g. a camera snapshot) shown over the stream area the moment the popup appears and faded out on
-  the stream's first rendered frame. A live popup never opens as an empty box while the RTSP handshake
-  or WebView start-up runs. Optional `posterMode` controls how the image fits the requested
-  stream area without resizing it; omit it to keep poster-driven sizing. If the
-  stream never paints the poster simply stays. On a web page that hosts a `<video>` (e.g. go2rtc's WebRTC
-  viewer) the fade waits for actual playback (since 0.20.0), not for the page paint — so WebRTC + poster
-  gives an instant still followed by near-realtime video. `/state.lastPopup.firstFrameMs` reports the time
-  to first frame.
-- **Screen on/off** (since 0.7.0) — `POST /power?state=on|off|toggle` wakes the TV or puts it in
-  standby, without a second integration for ADB or HDMI-CEC. `/state` publishes what is actually
-  possible on this device (`power.canSleep`, `power.sleepMethod`) instead of accepting a request it
-  cannot honour. See [Screen on/off](#screen-onoff).
-- **Permission screen with fix buttons** (since 0.8.0) — the status screen on the TV lists every
-  permission with its actual state, and a **Fix** button next to the missing ones that jumps straight
-  to the system screen where it is granted, operable with the remote. `POST /permissions/fix` does
-  the same from a controller (the Home Assistant integration has a button, an action and a
-  self-fixing repair). Where a device has no such screen — or where the permission is one the device
-  actively **blocks** (some TVs lock "install unknown apps" for sideloaded apps at system level, e.g.
-  Samsung's Auto Blocker; since 0.11.1) — the app shows the adb command instead of a dead button. See
-  [Permission screen](#permission-screen).
-- **Permission reporting + installers** (since 0.7.0) — `/state` reports what the app was granted
-  (`permissions.overlay`, `installPackages`, vendor `autoStart`, `deviceAdmin`, `accessibility`) and the
-  status screen on the TV warns when the overlay permission is missing — until now that failure was
-  invisible: every popup was answered with HTTP 200 and nothing appeared. `install.sh` / `install.ps1`
-  ship with each release and do the whole install *including* the app-ops that an app cannot grant
-  itself and that every reinstall resets.
-- **Localization** (since 0.3.1) — the app UI follows the device language (English/Dutch).
-- **Lazy TTS engine** (since 0.4.0) — the speech engine is only bound when a popup actually carries
-  a `tts` field and is released again after 60s idle. On Google TV devices this keeps the separate
-  ~100MB `com.google.android.tts` process out of memory, which matters a lot on 1GB TVs where the
-  low-memory killer picks the heaviest processes.
-- **Restart after an update** (since 0.6.2) — the app listens for `MY_PACKAGE_REPLACED`, so the service
-  comes back by itself after a self-update (or an `adb install -r`). Before this, replacing the APK left the
-  TV silently offline until something started the service again.
-- **Starts on a silent power-restore boot** (since 0.12.0) — the boot receiver and the service are
-  `directBootAware` and also listen for `LOCKED_BOOT_COMPLETED`, so the service comes up in the early
-  locked-boot phase. `BOOT_COMPLETED` alone is only broadcast once the device reaches an *unlocked*
-  session, which a TV that boots to standby after a mains-power cut may never reach until it is turned
-  on — so before this the app stayed down after a power outage until it was opened by hand. App prefs
-  (device id, version markers) live in device-protected storage so they survive direct boot; the id is
-  migrated in place and stays the same.
-- **Visible updates** (since 0.11.0) — an update started via the Install button (or `POST /update`) shows
-  an "Installing PiPup vX…" popup with a countdown, and where the system demands on-screen confirmation
-  (Android < 12) the app turns that into a popup **with a button** — a press gives the installer the
-  visible window it needs, instead of a confirmation dialog that flashes past and strands the update.
-- **Crash fix: repeated start requests** (since 0.6.1) — `startForeground()` is now called on *every*
-  `startForegroundService()` (i.e. also in `onStartCommand`), not only on creation. Without it Android
-  killed the process with `RemoteServiceException: Context.startForegroundService() did not then call
-  Service.startForeground()`, so every keep-alive attempt — an automation, or the connectivity Receiver —
-  crashed the app instead of keeping it alive. `onStartCommand` also revives the web server when it is no
-  longer alive.
-- **Resilient web server startup** (since 0.4.0) — binding port 7979 is retried (3 attempts, 500ms
-  apart) and a definitive failure stops the service for a clean restart, instead of leaving a live
-  process with a dead server behind.
-- **Self-update** (since 0.6.0) — the app checks the fork's GitHub releases twice a day and can install a
-  newer version itself: it announces a new release once on screen with an **Install** button (since
-  0.30.1 not when Home Assistant installs the updates by itself: ha-pipup ≥ 1.30.2 with automatic
-  updates on says so in a request header, and `/state.update.haManaged` shows it), exposes
-  `update` in `/state`, and accepts `POST /update` to trigger the update (used by the Home Assistant
-  integration's update entity). PiPup only installs an APK of itself (since 1.4.1), and Android only
-  accepts one signed with the same key, so a tampered download can never replace the app. On **Android 12+** the self-update is silent; on older devices the
-  system shows its install confirmation on the TV, which someone has to accept with the remote (see the
-  limitation below) — unless Home Assistant installs over ADB instead: ha-pipup ≥ 1.29.0 can, and
-  ≥ 1.30.0 also does it by itself at night ([Advanced install](https://github.com/mhoogenbosch/ha-pipup#built-in-advanced-install-1290)). Grant the install permission once (survives updates, not reinstalls):
-  `adb shell appops set nl.rogro82.pipup REQUEST_INSTALL_PACKAGES allow`
-- WebView media supports JavaScript, DOM storage and unattended (autoplay) playback, and cleartext
-  (http) LAN URLs are allowed — required for camera streams from e.g. go2rtc/Frigate.
-- Assorted fixes (request-body handling, message size/color defaults, WebView cleanup).
+- [What it can do](#what-it-can-do)
+- [Which stream should a camera popup use?](#which-stream-should-a-camera-popup-use)
+- [Supported devices](#supported-devices)
+- [Installation](#installation-sideloading), with [TCL Google TV](#tcl-google-tvs-vendor-guard-kills-and-freezes-the-app)
+- [Security](#security)
+- [Integrating](#integrating): all endpoints, [popups](#sending-notifications), [sound](#sound-without-a-popup),
+  [screen on/off](#screen-onoff), [TV control](#tv-control), [permissions](#permission-screen),
+  [settings and push](#settings), [state](#state), [self-update](#self-update)
+- [Building](#building), [Credits](#credits), [Changelog](#changelog)
 
-**Home Assistant users:** there is a companion integration —
-[mhoogenbosch/ha-pipup](https://github.com/mhoogenbosch/ha-pipup) — with a config flow per TV,
-a popup binary sensor and `pipup.show` / `pipup.dismiss` actions (including camera entities).
+## What it can do
+
+<a id="what-this-fork-adds-compared-to-rogro82pipup"></a>
+
+Everything here is added by this fork; the version says since when.
+
+**Popups**
+
+- [Text, image, video, web page or camera](#sending-notifications), for a while or until cancelled
+  (`duration: 0`). A popup with an `id` is updated in place, without flicker.
+- [WHEP streams](#which-stream-should-a-camera-popup-use) (0.25.0) for live cameras, with a poster until the first
+  frame (0.17.0), and a [camera wall](#camera-wall-grid) of up to nine (0.29.0).
+- Several popups at once, each with its own `id` (0.24.0), and stacking (0.27.0).
+- Buttons for the remote (0.3.0) that can leave the popup open (1.2.0).
+- Speech (0.2.5), a notification sound (0.18.0) and [sound without a popup](#sound-without-a-popup) (1.4.0).
+- Look: borders and urgency, icon, animation, opacity, see-through pages, a countdown bar and a ticking clock.
+- [The microphone in a web popup](#microphone-in-a-web-popup) (1.3.0), off by default.
+- A [start popup](#start-popup) behind PiPup's own icon (1.4.0).
+- Ends the screensaver first (0.18.0), because it can cover popups.
+
+**The TV**
+
+- [Screen on and off](#screen-onoff) (0.7.0).
+- [Apps, keys and volume](#tv-control) (0.29.0), without adb.
+- Optional, each off until you allow it (1.0.0): [what plays, with artwork and seeking](#media-sessions),
+  [pressing a button in an app](#pressing-a-button-in-an-app), [the app in front](#the-app-in-front) and
+  [a picture of the screen](#a-picture-of-the-screen).
+
+**For the controller**
+
+- [`/state`](#state) with everything the TV knows, and a [webhook](#settings) that pushes every change (0.24.0).
+- [Found by itself](#discovery) over mDNS, with an id that stays the same on another address (0.2.5).
+- [`/notify` and `/cancel` answer](#sending-notifications) once the popup is really on or off the screen (0.17.1).
+
+**Keeping it running**
+
+- [A permission screen with Fix buttons](#permission-screen) on the TV (0.8.0), and installers that grant what an app
+  cannot grant itself (0.7.0).
+- [Self-update](#self-update) (0.6.0), from GitHub or your own server.
+- Comes back after an update, a restart and a power cut, also when the TV boots into standby (0.12.0).
+- A watchdog removes a popup that a failed teardown left on screen (0.2.6), and a stream that breaks is opened
+  again (1.5.0).
+- The speech engine is only loaded while it speaks (0.4.0), which matters on TVs with 1 GB.
+- The app's own screen is in English or Dutch, following the TV.
+
+The full history is in the [changelog](CHANGELOG.md).
 
 ## Which stream should a camera popup use?
 
@@ -309,7 +193,7 @@ text, `/state`, `/notify`, `/cancel`, mDNS discovery, the overlay watchdog, and 
 | **`video_url`** — `rtsp://`, HLS `.m3u8` (incl. `camera_mode: stream`), progressive http (since 0.16.0) | **6.0.1+**, via ExoPlayer rendered in a `TextureView` — composited by the GPU inside the popup, so it also shows **over video the TV is already playing** (verified on a Fire TV with a film running). RTSP uses RTP-over-TCP. Audio only with `muted: false`. Not for DRM content (irrelevant for cameras). On **Android < 8 and Amlogic SoCs** video is decoded in software by default (since 0.17.2) because the vendor decoder froze the HDMI input on release; `softwareDecoder` overrides. |
 | MJPEG camera streams | use **`web_url`** (or the HA integration's `camera_mode: mjpeg`), never `image_url` — `image_url` decodes a single still image and cannot render a multipart MJPEG stream (it shows only the text). For a still, point `image_url` at a snapshot such as Frigate's `/api/<cam>/latest.jpg`. |
 | Screen **off** (`POST /power?state=off`) | any version, after a one-time device-admin **or** accessibility grant (`--power` / `--accessibility`); which route works depends on the device |
-| **Silent** self-update | **12+** only. On older devices the update still works but the system shows an install confirmation the app wakes the screen for and turns into a popup with a button — one press on the remote finishes it (see [the limitation](https://github.com/mhoogenbosch/ha-pipup#the-update-button-is-silent-only-on-android-12)). Silent on **any** version when ha-pipup ≥ 1.29.0 installs over ADB ([Advanced install](https://github.com/mhoogenbosch/ha-pipup#built-in-advanced-install-1290)) |
+| **Silent** self-update | **12+** only. On older devices the update still works but the system shows an install confirmation the app wakes the screen for and turns into a popup with a button — one press on the remote finishes it (see [the limitation](https://github.com/mhoogenbosch/ha-pipup#the-update-button-is-silent-only-on-android-12)). Silent on **any** version when ha-pipup ≥ 1.29.0 installs over ADB ([Advanced install](https://github.com/mhoogenbosch/ha-pipup#advanced-install)) |
 | Restart after a **silent power-restore boot** (`LOCKED_BOOT_COMPLETED`) | **7.0+** (direct boot). On Android 6 there is no direct boot, so a restart relies on the normal `BOOT_COMPLETED` — fine on a TV/projector without a lock screen |
 | `specialUse` foreground-service type | 14+ (cosmetic; older run a normal foreground service) |
 
@@ -362,7 +246,7 @@ started from the background (see below) — there the app has to come up in the 
 
 > **This is also the way to update Android < 12 TVs silently.** The in-app self-update installs silently
 > only on Android 12+; on older devices the OS forces an on-screen confirmation for any *app*-initiated
-> install (a platform limit — see [self-update](#what-this-fork-adds-compared-to-rogro82pipup)). A
+> install (a platform limit — see [Self-update](#self-update)). A
 > **shell**-initiated `adb install -r`, which is what `install.sh` does, has no confirmation on any
 > Android version.
 >
@@ -370,7 +254,7 @@ started from the background (see below) — there the app has to come up in the 
 > install itself, in pure Python, so also on Home Assistant OS (no `adb` binary), and ≥ 1.30.0 can do
 > it automatically inside a quiet window at night. Turn on network debugging on the TV once and choose
 > *Advanced install* in the integration's options — see
-> [Advanced install](https://github.com/mhoogenbosch/ha-pipup#built-in-advanced-install-1290).
+> [Advanced install](https://github.com/mhoogenbosch/ha-pipup#advanced-install).
 > `install.sh` remains the way for the first install, and for keeping TVs updated without Home
 > Assistant (run it on a schedule).
 
@@ -411,9 +295,8 @@ TCL ships an extra guard (`com.tcl.guard`) with two separate mechanisms. Both lo
 and neither is caused by memory pressure — measured on a 1 GB set, PiPup used 26 MB PSS while the
 launcher used 119 MB and the screensaver 91 MB.
 
-**The fix that covers both: enable PiPup's accessibility service.** The installers on master do this by
-default on TCL, shipping with the first release after 0.18.1 (`--no-accessibility` / `-NoAccessibility`
-to opt out). The service itself is
+**The fix that covers both: enable PiPup's accessibility service.** Since 0.19.0 the installers do this by
+default on TCL (`--no-accessibility` / `-NoAccessibility` to opt out). The service itself is
 dormant — it observes nothing and the app only uses it as the screen-off fallback — but once it is
 enabled, `system_server` keeps it *bound*, and a process with a system-bound service sits at
 `oom_score_adj` **100** ("visible"): above anything the guard kills or freezes, and above the 200 the
@@ -544,9 +427,32 @@ trust boundary the network itself.
 
 ## Integrating
 
+The app listens on port **7979**. All endpoints:
+
+| Path | Method | What it does |
+|---|---|---|
+| `/notify` | POST | [show a popup](#sending-notifications) |
+| `/cancel` | POST | [remove a popup](#cancelling-a-popup) |
+| `/launcher` | POST, DELETE, GET | [start popup](#start-popup) |
+| `/sound` | POST | [sound without a popup](#sound-without-a-popup) |
+| `/power` | POST | [screen on/off](#screen-onoff) |
+| `/apps`, `/launch`, `/key`, `/volume` | GET / POST | [TV control](#tv-control) |
+| `/click` | POST | [press a button in an app](#pressing-a-button-in-an-app) |
+| `/media`, `/media/art`, `/media/seek` | GET / POST | [what plays](#media-sessions) |
+| `/screen.jpg` | GET | [a picture of the screen](#a-picture-of-the-screen) |
+| `/permissions/fix`, `/permissions/diagnose` | POST / GET | [permission screen](#permission-screen) |
+| `/settings` | GET, POST | [settings and push](#settings) |
+| `/state` | GET | [state](#state) |
+| `/update` | POST | [self-update](#self-update) |
+
+A request from a web page (with an `Origin` header) gets a 403, see [Security](#security).
+
 PiPup runs an embedded webserver (NanoHTTPD) on port **7979**.
 
 ### Sending notifications
+
+The answer comes once the popup is on the screen and in `/state` (since 0.17.1); it does not wait for a picture or
+stream to load. A popup that cannot be built answers 500.
 
 #### JSON (external media: image, video or webview)
 
@@ -576,7 +482,7 @@ Example:
 }
 ```
 
-All fields are optional. For `media` you can specify 4 types:
+All fields are optional. `media` is one of these types, or a [camera wall](#camera-wall-grid):
 
 ```json 
 { "image": { "uri": "address_to_your_image", "width": 480 }}
@@ -1072,6 +978,26 @@ curl -X DELETE http://<tv-ip>:7979/launcher
 - Every answer is only `{"configured": true, "id": "dashboard"}`: the popup itself is not read back, because
   its URLs can hold a password.
 
+### Sound without a popup
+
+| Property      | Value                                                  |
+| ------------- | ------------------------------------------------------ |
+| Path:         | /sound[?sound=default&soundVolume=0.8] or ?action=stop |
+| Method:       | POST                                                   |
+
+Since 1.4.0. Plays a sound without adding, replacing or refreshing a popup.
+
+- `sound`: `default` (or left out) for the built-in chime, or the URL of an audio clip, as on `/notify`.
+- `soundVolume`: 0–1.
+- `action=stop` stops what is playing.
+
+```
+curl -X POST "http://<tv-ip>:7979/sound?sound=default&soundVolume=0.8"
+curl -X POST "http://<tv-ip>:7979/sound?action=stop"
+```
+
+HTTP 200 when it started or stopped, 400 on a volume outside 0–1 or an unknown `action`.
+
 ### Screen on/off
 
 | Property      | Value                        |
@@ -1207,8 +1133,8 @@ curl -X POST "http://tv:7979/volume?level=30"
    "message": "the TV ignored the level: on this device the volume goes to the TV over HDMI-CEC; use step=up|down or mute",
    "level": 100, "step": 15, "max": 15, "muted": false, "fixed": false, "absolute": false}
   ```
-- PiPup cannot see which app is in the foreground (that needs usage access, a grant with no screen on a
-  TV). `/state.control.lastLaunched` is only what PiPup itself started. With
+- Which app is on screen is in `/state.foreground`, with usage access: see [The app in front](#the-app-in-front).
+  Without it, `/state.control.lastLaunched` is only what PiPup itself started. With
   [media session access](#media-sessions), `/state.media.package` shows which app plays.
 
 #### Pressing a button in an app
@@ -1601,7 +1527,8 @@ Two more keys:
   `replacedId`, both the id that was redrawn), `popup_removed` (with `reason`
   expired / cancelled / button / back / watchdog / web_page_crashed, and `removedId`), `started`, `screen_on`,
   `screen_off`, `permissions`, `volume_changed` and `control` (after a launch, key or volume call;
-  since 0.29.0), `media` (what plays changed, or a seek; since 1.0.0), and `settings` right after the
+  since 0.29.0), `media` (what plays changed, or a seek; since 1.0.0), `foreground` (another app in front,
+  with usage access; since 1.0.0), and `settings` right after the
   webhook is set. A failed POST is
   retried once after 2 s. Empty turns push off. `/settings` answers only whether one is set: the URL
   is the controller's secret. `/state.push` shows the last push result.
@@ -1691,6 +1618,33 @@ device info — all surfaced as entities by the Home Assistant integration. Sinc
 reports a stable device `id` (generated once, survives app updates) and the device `name`; since
 v0.2.6 `watchdogCleanups` counts how often the overlay watchdog had to force-remove a stale popup.
 
+### Self-update
+
+| Property      | Value   |
+| ------------- | ------- |
+| Path:         | /update |
+| Method:       | POST    |
+
+Since 0.6.0. The app looks for a newer release twice a day and announces it once on screen with an **Install**
+button. `POST /update` does the same from a controller: it checks again and installs. It answers at once, before
+the work is done; progress and the last error are in `/state.update`.
+
+- On **Android 12 and newer** it installs silently. On older versions the system asks for a confirmation, which
+  the app turns into a popup with a button (0.11.0): one press on the remote. Installing over adb never asks, which
+  is what `install.sh` and [ha-pipup's Advanced install](https://github.com/mhoogenbosch/ha-pipup#advanced-install)
+  do.
+- The app needs the install permission once; it survives updates, not reinstalls:
+  `adb shell appops set nl.rogro82.pipup REQUEST_INSTALL_PACKAGES allow`
+- PiPup only installs an APK of itself (1.4.1), and Android only accepts one signed with the same key, so a tampered
+  download cannot replace the app.
+- Where it looks, and whether it looks at all, is in [Settings](#settings) (`updateSource`, `updateChecks`).
+- When Home Assistant installs the updates by itself (ha-pipup ≥ 1.30.2 with automatic updates on) the popup stays
+  away; `/state.update.haManaged` shows that (0.30.1).
+
+`/state.haPipup` says how the app and the integration match: `recommended` (the latest ha-pipup release), `minimum`
+(the oldest that can use everything in this app) and `connected` (the version that talks to it now). The status
+screen on the TV shows the same (0.21.0).
+
 ### Discovery
 
 Since v0.2.5 the app advertises itself over mDNS/zeroconf as `_pipup._tcp` (port 7979) with TXT
@@ -1705,6 +1659,16 @@ attached automatically. Locally: JDK 17 + Android SDK 35, then `./gradlew assemb
 
 [MIT](LICENSE) for the work in this fork. The original PiPup by rogro82 was published without a
 license; its code remains his.
+
+## Credits
+
+PiPup was originally created by [Rob Groenendijk (rogro82)](https://github.com/rogro82/PiPup); all credit for the
+original idea and implementation goes to him. Contributors to this fork:
+[David Bebawy (davbebawy)](https://github.com/davbebawy) built several popups at once, push to a webhook,
+see-through popups and the configurable update source (0.24.0);
+[andrewm1205](https://github.com/andrewm1205) added the top/bottom center positions (0.22.0);
+[rshadow](https://github.com/rshadow) added `posterMode` (1.0.0);
+[pelkiegr](https://github.com/pelkiegr) the camera popup look and the button style (0.28.0).
 
 ## Changelog
 
