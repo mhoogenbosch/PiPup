@@ -9,6 +9,17 @@ full story (English and Dutch) and the APK.
 
 ## [Unreleased]
 
+## [v1.5.0] — 2026-12-30 (smoother popups, video that reconnects, Fix buttons for the optional grants)
+The stable release of 1.5.0-beta.1 and 1.4.1-beta.1 (below), with the same code. There is no separate stable
+1.4.1. Works with ha-pipup 2.2.0; nothing to change in your automations, unless a web page of your own calls
+PiPup from JavaScript: that is refused now (see 1.4.1-beta.1).
+### Added
+- **Fix buttons for what plays, the app in front and notifications** (#94, by @enboig), and **a video popup
+  that reconnects**: see 1.5.0-beta.1. The buttons for what plays and the app in front are confirmed on a
+  Nokia 8010 (Android 14).
+### Fixed
+- **Popup animations dropped frames**, and the other fixes from a review of the whole app: see 1.4.1-beta.1.
+
 ## [v1.5.0-beta.1] — 2026-12-29 (test release: Fix buttons for the optional grants, video that reconnects)
 A **prerelease**, on top of 1.4.1-beta.1 (below). Works with ha-pipup 2.2.0; nothing to change in your
 automations.
