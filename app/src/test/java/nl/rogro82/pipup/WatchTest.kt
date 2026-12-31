@@ -61,4 +61,25 @@ class WatchTest {
         values.clear()
         assertNull(values.update("system:k", "2"))
     }
+
+    @Test
+    fun aChangeWhileTheObserverIsRegisteredIsNotLost() {
+        val values = Watch.Values()
+        var stored = "HDMI1"
+        val read: () -> Unit = { values.update("system:k", stored) }
+        // another app writes the setting right before the observer is in place
+        observeAndRead(observe = { stored = "TV" }, read = read, onFailure = { throw it })
+        assertEquals("TV", values.snapshot()["system:k"])
+    }
+
+    @Test
+    fun aKeyThatCannotBeObservedIsReadAndKeepsItsError() {
+        val steps = mutableListOf<String>()
+        observeAndRead(
+            observe = { throw SecurityException("refused") },
+            read = { steps.add("read") },
+            onFailure = { steps.add("error: ${it.message}") }
+        )
+        assertEquals(listOf("read", "error: refused"), steps)
+    }
 }

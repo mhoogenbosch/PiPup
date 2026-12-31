@@ -130,17 +130,22 @@ class Watcher(
         keys = newKeys
         val resolver = context.contentResolver
         for (key in newKeys) {
-            read(key)
-            val uri = settingsUri(key) ?: continue
+            val uri = settingsUri(key)
+            if (uri == null) {
+                read(key)
+                continue
+            }
             val observer = object : ContentObserver(handler) {
                 override fun onChange(selfChange: Boolean, uri: Uri?) { read(key) }
             }
-            try {
-                resolver.registerContentObserver(uri, false, observer)
-                observers.add(observer)
-            } catch (ex: Throwable) {
-                errors[key.id] = ex.message ?: ex.javaClass.simpleName
-            }
+            observeAndRead(
+                observe = {
+                    resolver.registerContentObserver(uri, false, observer)
+                    observers.add(observer)
+                },
+                read = { read(key) },
+                onFailure = { errors[key.id] = it.message ?: it.javaClass.simpleName }
+            )
         }
         if (newKeys.any { it.kind == Watch.Kind.PROP }) handler.postDelayed(propPoll, Watch.PROP_POLL_MS)
     }
@@ -206,4 +211,13 @@ class Watcher(
             return (method.invoke(null, name) as? String)?.takeIf { it.isNotEmpty() }
         }
     }
+}
+
+/// Observe a value and do its first read. The observer goes first: a change between the two
+/// is then in the read, not lost. A key that cannot be observed is still read once;
+/// [onFailure] comes last, because a good read clears the key's error.
+internal fun observeAndRead(observe: () -> Unit, read: () -> Unit, onFailure: (Throwable) -> Unit) {
+    val failure = runCatching(observe).exceptionOrNull()
+    read()
+    failure?.let(onFailure)
 }
