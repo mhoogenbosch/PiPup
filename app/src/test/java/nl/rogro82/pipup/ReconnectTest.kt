@@ -93,6 +93,7 @@ class ReconnectTest {
         ).forEach {
             assertTrue(it, "appops set --user 0 " in Permissions.adbCommand(it))
         }
+        assertTrue("settings put --user 0 " in Permissions.adbCommand(Permissions.KEY_ACCESSIBILITY))
     }
 
     /// ha-pipup compares this literally; changing it shows every user a repair.

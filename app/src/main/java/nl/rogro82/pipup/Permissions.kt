@@ -154,7 +154,7 @@ object Permissions {
         KEY_INSTALL -> "adb shell appops set --user 0 $PACKAGE REQUEST_INSTALL_PACKAGES allow"
         KEY_ADMIN -> "adb shell dpm set-active-admin $PACKAGE/.AdminReceiver"
         KEY_ACCESSIBILITY ->
-            "adb shell settings put secure enabled_accessibility_services " +
+            "adb shell settings put --user 0 secure enabled_accessibility_services " +
                     "<current value>:$PACKAGE/$PACKAGE.PiPupAccessibilityService"
         KEY_AUTO_START -> "adb shell cmd appops set --user 0 $PACKAGE android:auto_start allow"
         KEY_USAGE -> "adb shell appops set --user 0 $PACKAGE GET_USAGE_STATS allow"

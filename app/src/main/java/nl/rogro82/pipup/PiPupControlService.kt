@@ -51,7 +51,7 @@ import java.util.concurrent.atomic.AtomicBoolean
 /// Android 13+ (GLOBAL_ACTION_DPAD_CENTER), else the caller sends KEYCODE_DPAD_CENTER over adb
 /// (ha-pipup does).
 ///
-///     adb shell settings put secure enabled_accessibility_services \
+///     adb shell settings put --user 0 secure enabled_accessibility_services \
 ///         <current value>:nl.rogro82.pipup/nl.rogro82.pipup.PiPupControlService
 class PiPupControlService : AccessibilityService() {
 
