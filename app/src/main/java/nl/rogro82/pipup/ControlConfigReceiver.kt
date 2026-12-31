@@ -32,6 +32,15 @@ import android.util.Log
 ///         --es origins "https://ha.example.com:8123"
 ///
 /// `--es origins ""` clears the allowlist. Without the extra, the configured list is reported.
+///
+/// TV state push (#119): the system properties and settings keys whose values `/state` shows
+/// and pushes. `/state` has no login, so what it shows is chosen here and not over HTTP:
+///
+///     adb shell am broadcast -f 0x20 -n nl.rogro82.pipup/.ControlConfigReceiver \
+///         -a nl.rogro82.pipup.SET_WATCH --es keys "prop:sys.tcl.inputid,system:recent_play_channel_id"
+///
+/// `--es keys ""` clears the list; without the extra it is only reported. The result is
+/// `data="<the list now>"`, or `"invalid"` when an entry is wrong (nothing changed).
 class ControlConfigReceiver : BroadcastReceiver() {
 
     override fun onReceive(context: Context, intent: Intent) {
@@ -68,6 +77,16 @@ class ControlConfigReceiver : BroadcastReceiver() {
             }
             return
         }
+        if (intent.action == ACTION_SET_WATCH) {
+            val valid = !intent.hasExtra(EXTRA_KEYS) || Watch.set(context, intent.getStringExtra(EXTRA_KEYS))
+            val now = Watch.stored(context).joinToString(",") { it.id }
+            Log.i(LOG_TAG, if (valid) "watch list: $now" else "watch list refused, still: $now")
+            if (isOrderedBroadcast) {
+                resultCode = 1
+                resultData = if (valid) now else "invalid"
+            }
+            return
+        }
         if (intent.action != ACTION_SET_CLICK_PACKAGES) return
         if (intent.hasExtra(EXTRA_PACKAGES)) {
             val given = intent.getStringExtra(EXTRA_PACKAGES)
@@ -91,5 +110,7 @@ class ControlConfigReceiver : BroadcastReceiver() {
         const val EXTRA_TOKEN = "token"
         const val ACTION_SET_WEB_MICROPHONE_ORIGINS = "nl.rogro82.pipup.SET_WEB_MICROPHONE_ORIGINS"
         const val EXTRA_ORIGINS = "origins"
+        const val ACTION_SET_WATCH = "nl.rogro82.pipup.SET_WATCH"
+        const val EXTRA_KEYS = "keys"
     }
 }
