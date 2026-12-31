@@ -153,7 +153,7 @@ clean_components() {
 # Add accessibility service $2 (label $3) to the enabled list on device $1.
 enable_accessibility() {
     local current merged
-    current=$(adb -s "$1" shell "settings get secure enabled_accessibility_services" 2>/dev/null | tr -d '\r')
+    current=$(adb -s "$1" shell "settings get --user 0 secure enabled_accessibility_services" 2>/dev/null | tr -d '\r')
     if has_component "$current" "$2"; then
         ok "$3 already enabled"
         return
@@ -163,15 +163,15 @@ enable_accessibility() {
         "") merged="$2" ;;
         *)  merged="$current:$2" ;;
     esac
-    adb -s "$1" shell "settings put secure enabled_accessibility_services $merged" >/dev/null 2>&1
-    adb -s "$1" shell "settings put secure accessibility_enabled 1" >/dev/null 2>&1
+    adb -s "$1" shell "settings put --user 0 secure enabled_accessibility_services $merged" >/dev/null 2>&1
+    adb -s "$1" shell "settings put --user 0 secure accessibility_enabled 1" >/dev/null 2>&1
     ok "$3 enabled"
 }
 
 # Remove accessibility service $2 (label $3) from the enabled list on device $1.
 disable_accessibility() {
     local current short kept
-    current=$(adb -s "$1" shell "settings get secure enabled_accessibility_services" 2>/dev/null | tr -d '\r')
+    current=$(adb -s "$1" shell "settings get --user 0 secure enabled_accessibility_services" 2>/dev/null | tr -d '\r')
     if ! has_component "$current" "$2"; then
         ok "$3 already off"
         return
@@ -179,9 +179,9 @@ disable_accessibility() {
     short="${2/\/$PACKAGE./\/.}"
     kept=$(clean_components "$current" | tr ':' '\n' | grep -vxF -e "$2" -e "$short" | paste -sd: -)
     if [ -z "$kept" ]; then
-        adb -s "$1" shell "settings delete secure enabled_accessibility_services" >/dev/null 2>&1
+        adb -s "$1" shell "settings delete --user 0 secure enabled_accessibility_services" >/dev/null 2>&1
     else
-        adb -s "$1" shell "settings put secure enabled_accessibility_services $kept" >/dev/null 2>&1
+        adb -s "$1" shell "settings put --user 0 secure enabled_accessibility_services $kept" >/dev/null 2>&1
     fi
     ok "$3 switched off"
 }
@@ -302,13 +302,13 @@ for device in "${DEVICES[@]}"; do
         else
             # Android < 8 has no `cmd notification allow_listener`; there the setting itself
             # is the list (from 8 on it is only a mirror, so it is not written there)
-            listeners=$(adb -s "$target" shell "settings get secure enabled_notification_listeners" 2>/dev/null | tr -d '\r')
+            listeners=$(adb -s "$target" shell "settings get --user 0 secure enabled_notification_listeners" 2>/dev/null | tr -d '\r')
             if ! has_component "$listeners" "$MEDIA_COMPONENT"; then
                 case "$listeners" in
                     null|"") merged="$MEDIA_COMPONENT" ;;
                     *)       merged="$listeners:$MEDIA_COMPONENT" ;;
                 esac
-                adb -s "$target" shell "settings put secure enabled_notification_listeners $merged" >/dev/null 2>&1
+                adb -s "$target" shell "settings put --user 0 secure enabled_notification_listeners $merged" >/dev/null 2>&1
             fi
         fi
         if [ "$(adb -s "$target" shell getprop ro.config.low_ram 2>/dev/null | tr -d '\r')" = "true" ]; then
@@ -334,7 +334,7 @@ for device in "${DEVICES[@]}"; do
     # The list can only be set like this (adb), never over the LAN.
     # 1.0.0 (#89): the same service takes the picture for GET /screen.jpg.
     if [ "$CLICK_SET" -eq 1 ] || [ "$SCREEN" -eq 1 ]; then
-        current=$(adb -s "$target" shell "settings get secure enabled_accessibility_services" 2>/dev/null | tr -d '\r')
+        current=$(adb -s "$target" shell "settings get --user 0 secure enabled_accessibility_services" 2>/dev/null | tr -d '\r')
         if has_component "$current" "$CONTROL_COMPONENT"; then
             # Switch it off and on again. After an app update Android keeps binding an
             # enabled service with the old version's capabilities: beta.1 -> beta.2 had no tap.

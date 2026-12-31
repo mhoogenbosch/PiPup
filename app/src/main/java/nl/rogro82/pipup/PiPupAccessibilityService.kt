@@ -16,9 +16,9 @@ import android.view.accessibility.AccessibilityEvent
 /// the service never receives UI content - it exists purely for that one action.
 /// Enable it once over adb (install.sh --accessibility does this):
 ///
-///     adb shell settings put secure enabled_accessibility_services \
+///     adb shell settings put --user 0 secure enabled_accessibility_services \
 ///         nl.rogro82.pipup/nl.rogro82.pipup.PiPupAccessibilityService
-///     adb shell settings put secure accessibility_enabled 1
+///     adb shell settings put --user 0 secure accessibility_enabled 1
 class PiPupAccessibilityService : AccessibilityService() {
 
     override fun onServiceConnected() {

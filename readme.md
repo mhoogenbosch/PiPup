@@ -285,7 +285,8 @@ shell/system territory), which is why they are handed out over adb — and why `
 on the TV show whether the overlay permission is currently in place.
 
 `--user 0` gives them to the TV's main profile, where PiPup runs. Without it, `appops` uses the profile that is on
-screen at that moment, so a grant given while a kids profile is in front would not reach PiPup.
+screen at that moment, so a grant given while a kids profile is in front would not reach PiPup. The same goes for
+`settings`.
 
 </details>
 
@@ -306,6 +307,11 @@ adb shell am start-foreground-service -n nl.rogro82.pipup/.PiPupService
 > the vendor guard freezes it within seconds. Start the activity instead — see below.
 
 #### TCL Google TVs: vendor guard kills and freezes the app
+
+> **Kids profiles:** switching to a Google TV kids profile takes the overlay, install, auto-start and usage grants
+> away from PiPup, and they do not come back in the main profile (#126, seen on a TCL 55C7K with Android 14). Turning
+> USB debugging off does not do that. Run `install.sh` again, or let ha-pipup (≥ 2.3.0b2)
+> [set them back over ADB](https://github.com/mhoogenbosch/ha-pipup#lost-permissions-set-back-over-adb).
 
 TCL ships an extra guard (`com.tcl.guard`) with two separate mechanisms. Both look like an app bug
 and neither is caused by memory pressure — measured on a 1 GB set, PiPup used 26 MB PSS while the
@@ -331,7 +337,7 @@ A second owner whose TCL had been dropping off for weeks went from 500 to 100 wi
 switch off every other accessibility service on the set:
 
 ```
-adb shell 'cur=$(settings get secure enabled_accessibility_services); [ "$cur" = null ] && cur=; settings put secure enabled_accessibility_services "${cur:+$cur:}nl.rogro82.pipup/nl.rogro82.pipup.PiPupAccessibilityService"; settings put secure accessibility_enabled 1'
+adb shell 'cur=$(settings get --user 0 secure enabled_accessibility_services); [ "$cur" = null ] && cur=; settings put --user 0 secure enabled_accessibility_services "${cur:+$cur:}nl.rogro82.pipup/nl.rogro82.pipup.PiPupAccessibilityService"; settings put --user 0 secure accessibility_enabled 1'
 ```
 
 (`settings get` prints `null` when nothing is enabled yet; before 1.0.0 this snippet kept that as an
@@ -934,7 +940,7 @@ Form-fields:
 | iconPosition    | String left/right (default=left, since 0.13.0) |
 | iconWidth       | Integer pixels (default=96, since 0.13.0)    |
 | showProgress    | Boolean (default=false, since 0.7.0)         |
-| touch           | Boolean, `false` lets touches through, see [Touch](#touch-touch) |
+| touch           | Boolean, `false` lets touches through, see [Touch](#touch-touch) (since 1.6.0-beta.1) |
 | width           | Integer pixels, fixed popup width (since 1.1.0) |
 
 `width` (1.1.0, #101; JSON and multipart) fixes the popup's width, padding included: the title and message
@@ -1068,9 +1074,9 @@ first). Grant one **once**, over adb — `install.sh --power` / `--accessibility
 adb shell dpm set-active-admin nl.rogro82.pipup/.AdminReceiver
 
 # route 2: accessibility fallback, for devices without the device-admin feature
-adb shell settings put secure enabled_accessibility_services \
+adb shell settings put --user 0 secure enabled_accessibility_services \
     nl.rogro82.pipup/nl.rogro82.pipup.PiPupAccessibilityService
-adb shell settings put secure accessibility_enabled 1
+adb shell settings put --user 0 secure accessibility_enabled 1
 ```
 
 Route 2 exists because a fair number of Android TV boxes ship **without** the device-admin feature at
@@ -1241,8 +1247,8 @@ or by hand (keep any services already in the setting; when `settings get` prints
 `<current>:` out):
 
 ```
-adb shell settings put secure enabled_accessibility_services <current>:nl.rogro82.pipup/nl.rogro82.pipup.PiPupControlService
-adb shell settings put secure accessibility_enabled 1
+adb shell settings put --user 0 secure enabled_accessibility_services <current>:nl.rogro82.pipup/nl.rogro82.pipup.PiPupControlService
+adb shell settings put --user 0 secure accessibility_enabled 1
 adb shell am broadcast -f 0x20 -n nl.rogro82.pipup/.ControlConfigReceiver \
     -a nl.rogro82.pipup.SET_CLICK_PACKAGES --es packages "com.plexapp.android"
 ```
@@ -1417,7 +1423,7 @@ sets it and prints it once. By hand:
 
 ```
 # the control service (if it is not on yet), then the token: 16-128 of A-Z a-z 0-9 _ -
-adb shell settings put secure enabled_accessibility_services \
+adb shell settings put --user 0 secure enabled_accessibility_services \
     "<current value>:nl.rogro82.pipup/nl.rogro82.pipup.PiPupControlService"
 adb shell am broadcast -f 0x20 -n nl.rogro82.pipup/.ControlConfigReceiver \
     -a nl.rogro82.pipup.SET_SCREEN_TOKEN --es token "<your token>"
