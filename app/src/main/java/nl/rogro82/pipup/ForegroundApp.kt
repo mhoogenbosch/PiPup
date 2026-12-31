@@ -19,7 +19,7 @@ import java.util.concurrent.TimeUnit
 ///
 /// Needs usage access, which a TV has no settings screen for; it is granted over adb:
 ///
-///     adb shell appops set nl.rogro82.pipup GET_USAGE_STATS allow
+///     adb shell appops set --user 0 nl.rogro82.pipup GET_USAGE_STATS allow
 ///
 /// Without it everything here answers null and nothing is read. With it, the app reads the
 /// "moved to the front" events Android keeps (UsageStatsManager.queryEvents): package names

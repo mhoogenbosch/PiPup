@@ -150,14 +150,14 @@ object Permissions {
     /// The adb command that grants this one, for the devices where the on-screen
     /// route does not exist. Shown on the TV and returned by /permissions/fix.
     fun adbCommand(key: String): String = when (key) {
-        KEY_OVERLAY -> "adb shell appops set $PACKAGE SYSTEM_ALERT_WINDOW allow"
-        KEY_INSTALL -> "adb shell appops set $PACKAGE REQUEST_INSTALL_PACKAGES allow"
+        KEY_OVERLAY -> "adb shell appops set --user 0 $PACKAGE SYSTEM_ALERT_WINDOW allow"
+        KEY_INSTALL -> "adb shell appops set --user 0 $PACKAGE REQUEST_INSTALL_PACKAGES allow"
         KEY_ADMIN -> "adb shell dpm set-active-admin $PACKAGE/.AdminReceiver"
         KEY_ACCESSIBILITY ->
             "adb shell settings put secure enabled_accessibility_services " +
                     "<current value>:$PACKAGE/$PACKAGE.PiPupAccessibilityService"
-        KEY_AUTO_START -> "adb shell cmd appops set $PACKAGE android:auto_start allow"
-        KEY_USAGE -> "adb shell appops set $PACKAGE GET_USAGE_STATS allow"
+        KEY_AUTO_START -> "adb shell cmd appops set --user 0 $PACKAGE android:auto_start allow"
+        KEY_USAGE -> "adb shell appops set --user 0 $PACKAGE GET_USAGE_STATS allow"
         KEY_MEDIA -> "adb shell cmd notification allow_listener $PACKAGE/$PACKAGE.MediaListenerService"
         KEY_NOTIFICATIONS -> "adb shell pm grant $PACKAGE android.permission.POST_NOTIFICATIONS"
         else -> ""

@@ -25,7 +25,7 @@
          attempt next to WakeActivity's setTurnScreenOn. -->
     <uses-permission android:name="android.permission.WAKE_LOCK" />
     <!-- 0.33.0 (#88): which app is in front, for `foreground` in /state. Declaring it grants
-         nothing: it only works after `adb shell appops set nl.rogro82.pipup GET_USAGE_STATS allow`. -->
+         nothing: it only works after an adb grant (see ForegroundApp.kt). -->
     <uses-permission
             android:name="android.permission.PACKAGE_USAGE_STATS"
             tools:ignore="ProtectedPermissions" />

@@ -82,4 +82,22 @@ class ReconnectTest {
             assertTrue(it, Permissions.adbCommand(it).startsWith("adb shell "))
         }
     }
+
+    /// 1.5.1 (#126): without --user 0 appops takes the profile on screen, and a grant given
+    /// while a kids profile is in front would not reach the app.
+    @Test
+    fun appOpsAreGrantedToTheMainUser() {
+        listOf(
+            Permissions.KEY_OVERLAY, Permissions.KEY_INSTALL,
+            Permissions.KEY_AUTO_START, Permissions.KEY_USAGE
+        ).forEach {
+            assertTrue(it, "appops set --user 0 " in Permissions.adbCommand(it))
+        }
+    }
+
+    /// ha-pipup compares this literally; changing it shows every user a repair.
+    @Test
+    fun stateSourceIsFixed() {
+        assertEquals("mhoogenbosch/PiPup", PiPupService.APP_SOURCE)
+    }
 }
