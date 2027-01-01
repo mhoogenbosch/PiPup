@@ -9,6 +9,16 @@ full story (English and Dutch) and the APK.
 
 ## [Unreleased]
 
+## [v1.6.0] — 2027-01-01 (popups that let touches through, permissions for the main profile)
+The stable release of 1.6.0-beta.1 and 1.5.1-beta.1 (below), with the same code. There is no separate stable
+1.5.1. Nothing to change in your automations. Goes with ha-pipup 2.3.0, and works with 2.2.0.
+### Added
+- **`touch: false`** lets touches through a popup without buttons (#128, by @davbebawy): see 1.6.0-beta.1.
+- **`source` in `/state`**, so ha-pipup can tell this app from another PiPup: see 1.5.1-beta.1.
+### Fixed
+- **Permissions and accessibility settings given over adb could land in the wrong profile** (#126, found by @Nazze
+  and @davbebawy), for instance a Google TV kids profile: see both test releases.
+
 ## [v1.6.0-beta.1] — 2026-12-31 (test release: popups that let touches through)
 A **prerelease**, on top of 1.5.1-beta.1 (below). Nothing to change in your automations. Goes with ha-pipup 2.3.0b2.
 ### Added
