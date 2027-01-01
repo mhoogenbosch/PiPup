@@ -940,7 +940,7 @@ Form-fields:
 | iconPosition    | String left/right (default=left, since 0.13.0) |
 | iconWidth       | Integer pixels (default=96, since 0.13.0)    |
 | showProgress    | Boolean (default=false, since 0.7.0)         |
-| touch           | Boolean, `false` lets touches through, see [Touch](#touch-touch) (since 1.6.0-beta.1) |
+| touch           | Boolean, `false` lets touches through, see [Touch](#touch-touch) (since 1.6.0) |
 | width           | Integer pixels, fixed popup width (since 1.1.0) |
 
 `width` (1.1.0, #101; JSON and multipart) fixes the popup's width, padding included: the title and message
@@ -1637,7 +1637,7 @@ Returns the current state as JSON:
 }
 ```
 
-Since 1.5.1-beta.1 `source` says which PiPup this is: always `mhoogenbosch/PiPup`, also with another update source.
+Since 1.6.0 `source` says which PiPup this is: always `mhoogenbosch/PiPup`, also with another update source.
 ha-pipup uses it to recognize another version of PiPup on the same port. Building your own version from this code?
 Give it a `source` of its own.
 
