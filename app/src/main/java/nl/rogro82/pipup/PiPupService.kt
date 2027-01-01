@@ -97,6 +97,10 @@ class PiPupService : Service(), WebServer.Handler {
         }
     }
     private val mVolumePush = Runnable { emit("volume_changed") }
+    /// TV state push (#119): the adb-set properties and settings keys, each change pushed as "watch".
+    private val mWatcher by lazy {
+        Watcher(this, mHandler) { c -> emit("watch", mapOf("key" to c.id, "old" to c.old, "new" to c.new)) }
+    }
     /// Permissions as last pushed; a difference is pushed as a "permissions" event.
     @Volatile private var mLastPermissions: Map<String, Any?>? = null
     // Last *received* popup (survives dismiss/expiry) — shown on the status screen and
@@ -175,6 +179,9 @@ class PiPupService : Service(), WebServer.Handler {
         ForegroundApp.onChange = { emit("foreground") }
         ForegroundApp.start(this)
         MediaSessions.start(this)
+        // TV state push (#119): nothing runs until a list is set over adb
+        Watch.onListChanged = { mHandler.post { startWatcher() } }
+        startWatcher()
 
         // Android < 12: the installer wants an on-screen confirmation. See
         // launchInstallConfirmation() for why it is launched the way it is (0.26.1, #41).
@@ -288,6 +295,8 @@ class PiPupService : Service(), WebServer.Handler {
         // service, and the update callback kept pointing at it. Each step guarded:
         // onDestroy must never throw.
         runCatching { removeAllPopups(reason = "service_stopped") }
+        Watch.onListChanged = null
+        runCatching { mWatcher.stop() }
         runCatching { mHandler.removeCallbacksAndMessages(null) }
         runCatching { mRequestHandler.removeCallbacksAndMessages(null) }
         runCatching { UpdateManager.onPendingUserAction = null }
@@ -652,6 +661,16 @@ class PiPupService : Service(), WebServer.Handler {
         prefs().getLong(PREF_HA_AUTO_UPDATE_AT, 0L).takeIf { it > 0 },
         System.currentTimeMillis()
     )
+
+    /// Start the adb-set watch list, or restart it when it changed.
+    private fun startWatcher() {
+        val keys = Watch.stored(this)
+        // the same list again: a restart would blank the values for a moment
+        if (keys == mWatcher.keys) return
+        mWatcher.start(keys)
+        // the first reads are not pushed as changes: hand the controller all of them
+        emit("settings")
+    }
 
     /// Push target and update source from prefs into the objects that use them.
     private fun loadSettings() {
@@ -1461,6 +1480,8 @@ class PiPupService : Service(), WebServer.Handler {
                 "secondsAgo" to ((SystemClock.elapsedRealtime() - mLastPopupAt) / 1000)
             )
         }
+        // TV state push (#119): the watched keys, their current values and read errors
+        state["watch"] = mWatcher.state()
         state["push"] = mapOf(
             // a controller that sees this can stop polling and set a webhook instead
             "supported" to true,

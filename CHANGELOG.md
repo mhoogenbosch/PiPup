@@ -8,6 +8,10 @@ Every version below has a [GitHub release](https://github.com/mhoogenbosch/PiPup
 full story (English and Dutch) and the APK.
 
 ## [Unreleased]
+### Added
+- **TV state push** (#119): PiPup can follow system properties and settings keys, such as the HDMI input or the
+  antenna channel of a TCL. The list is set over adb only and is empty until you set one. Each change is pushed to
+  the webhook as `watch` (`key`, `old`, `new`), and `/state.watch` has the current values.
 
 ## [v1.6.0] — 2027-01-01 (popups that let touches through, permissions for the main profile)
 The stable release of 1.6.0-beta.1 and 1.5.1-beta.1 (below), with the same code. There is no separate stable

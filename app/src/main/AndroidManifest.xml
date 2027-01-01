@@ -195,6 +195,7 @@
                 <action android:name="nl.rogro82.pipup.SET_CLICK_PACKAGES"/>
                 <action android:name="nl.rogro82.pipup.SET_SCREEN_TOKEN"/>
                 <action android:name="nl.rogro82.pipup.SET_WEB_MICROPHONE_ORIGINS"/>
+                <action android:name="nl.rogro82.pipup.SET_WATCH"/>
             </intent-filter>
         </receiver>
 

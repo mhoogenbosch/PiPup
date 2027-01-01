@@ -444,6 +444,9 @@ trust boundary the network itself.
   open a page from an allowed origin in a popup, and that page can then record. Both the permission and
   the list of origins are set over adb, so nothing on the LAN can widen them, but list only an origin
   where every page is yours, such as your own Home Assistant.
+- With [TV state push](#tv-state-push) set up, anyone on the LAN can read the values of the properties and settings
+  keys on the list. The list is set over adb, so nothing on the LAN can choose what is on it. Leave out keys whose
+  value is private.
 - Since 0.29.0 nothing of PiPup goes into an Android backup or a device-to-device transfer: settings
   include the push webhook URL (anyone holding it can post to it) and the stable device id, which would
   make a new TV show up as the old one. A new or restored TV starts clean and is discovered as a new
@@ -1583,8 +1586,8 @@ Two more keys:
   expired / cancelled / button / back / watchdog / web_page_crashed, and `removedId`), `started`, `screen_on`,
   `screen_off`, `permissions`, `volume_changed` and `control` (after a launch, key or volume call;
   since 0.29.0), `media` (what plays changed, or a seek; since 1.0.0), `foreground` (another app in front,
-  with usage access; since 1.0.0), and `settings` right after the
-  webhook is set. A failed POST is
+  with usage access; since 1.0.0), `watch` (a value of [TV state push](#tv-state-push) changed), and `settings`
+  right after the webhook is set or the watch list changed. A failed POST is
   retried once after 2 s. Empty turns push off. `/settings` answers only whether one is set: the URL
   is the controller's secret. `/state.push` shows the last push result.
 - `updateSource`: `github:<owner>/<repo>` (default `github:mhoogenbosch/PiPup`), or an `http(s)` folder
@@ -1595,6 +1598,28 @@ Two more keys:
 
 Like the rest of the API, `/settings` has no authentication: anything on the LAN can change it. Keep
 the TVs on a network you trust.
+
+<a id="tv-state-push"></a>
+
+#### TV state push
+
+PiPup can follow values the TV keeps itself, in Android system properties and settings keys, and push each change
+to the webhook. Which ones is up to you: nothing is built in, and it does nothing until you set a list. That goes
+over adb only, because `/state` shows the values to anyone on the LAN:
+
+```
+adb shell 'am broadcast -f 0x20 -n nl.rogro82.pipup/.ControlConfigReceiver -a nl.rogro82.pipup.SET_WATCH --es keys "prop:sys.tcl.inputid,system:recent_play_channel_id"'
+```
+
+This example is for a TCL Google TV (Android 12): the input that is on, and the antenna channel (`-1` on HDMI).
+
+- An entry is `prop:<system property>`, or `system:`, `secure:` or `global:<settings key>`; at most 32,
+  separated by commas. The answer is the list as stored, or `invalid` when an entry is wrong (nothing changes
+  then). `--es keys ""` clears it (keep the outer quotes, or `adb` loses the empty value), and without `--es keys` it only answers the list.
+- A change is pushed as `watch`, with `key` (the entry), `old` and `new`. `/state.watch` has `keys`, `values`
+  (`null` = not set, or the TV does not let an app read it) and `errors`.
+- Settings keys are pushed when they change. Android has no signal for a changed property, so PiPup reads those
+  twice a second, only while there is one on the list.
 
 <a id="state"></a>
 
